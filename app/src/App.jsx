@@ -43,15 +43,24 @@ export default function App() {
     guardarDatos(estado);
   }, [estado]);
 
+  function normalizarFechaISO(valor = '') {
+    const limpio = String(valor || '').trim();
+    if (/^\d{4}-\d{2}-\d{2}$/.test(limpio)) return limpio;
+    const matchISO = limpio.match(/(\d{4}-\d{2}-\d{2})/);
+    if (matchISO) return matchISO[1];
+    return limpio.slice(0, 10);
+  }
+
   function crearEntrega({ asignatura, tipo, titulo, fecha, nota }) {
-    if (!String(titulo || '').trim() || !fecha) return;
+    const fechaLimpia = normalizarFechaISO(fecha);
+    if (!String(titulo || '').trim() || !fechaLimpia) return;
 
     const nueva = {
       id: `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
       asignatura: asignatura || 'General',
       tipo: tipo || 'Entrega',
       titulo: String(titulo).trim(),
-      fecha: String(fecha).slice(0, 10),
+      fecha: fechaLimpia,
       nota: String(nota || '').trim(),
       completada: false
     };
@@ -60,6 +69,14 @@ export default function App() {
       ...prev,
       entregas: [...prev.entregas, nueva]
     }));
+  }
+
+  function limpiarFormularioNota() {
+    setTituloNota('');
+    setFechaNota('');
+    setContenidoNota('');
+    setImagenesNota([]);
+    setErrorIA('');
   }
 
   function registrarEntregaManual(e) {
@@ -107,10 +124,7 @@ export default function App() {
       resumenes: [nuevaNota, ...prev.resumenes]
     }));
 
-    setTituloNota('');
-    setFechaNota('');
-    setContenidoNota('');
-    setImagenesNota([]);
+    limpiarFormularioNota();
   }
 
   async function manejarCargaArchivo(e) {
@@ -284,13 +298,14 @@ export default function App() {
   }
 
   function anadirFechaDetectada(fechaItem, asignaturaOrigen) {
-    if (!fechaItem?.fecha || !fechaItem?.titulo) return;
+    const fechaFormateada = normalizarFechaISO(fechaItem?.fecha);
+    if (!fechaFormateada || !fechaItem?.titulo) return;
 
     crearEntrega({
       asignatura: asignaturaOrigen || 'General',
       tipo: fechaItem.tipo || 'Entrega',
       titulo: fechaItem.titulo,
-      fecha: fechaItem.fecha,
+      fecha: fechaFormateada,
       nota: fechaItem.nota || 'Detectada desde transcripción con IA'
     });
 
@@ -708,6 +723,15 @@ export default function App() {
             <button type="submit" className="boton-secundario" disabled={analizandoIA}>
               Guardar apunte manual
             </button>
+
+            <button
+              type="button"
+              className="boton-secundario"
+              onClick={limpiarFormularioNota}
+              disabled={analizandoIA}
+            >
+              Limpiar formulario
+            </button>
           </div>
         </form>
 
@@ -1003,13 +1027,21 @@ export default function App() {
         )}
       </section>
 
-      <CalendarioAnual asignaturas="{estado.asignaturas}" entregas="{estado.entregas}" onAgregarEntrega="{(nueva)" resumenes="{estado.resumenes}">
+      <CalendarioAnual
+        asignaturas={estado.asignaturas}
+        entregas={estado.entregas}
+        resumenes={estado.resumenes}
+        onAgregarEntrega={(nueva) =>
           setEstado((prev) => ({ ...prev, entregas: [...prev.entregas, nueva] }))
         }
         onEliminarEntrega={eliminarEntrega}
       />
 
-      <ChatEstudio asignaturas="{estado.asignaturas}" entregas="{estado.entregas}" resumenes="{estado.resumenes}"/>
+      <ChatEstudio
+        asignaturas={estado.asignaturas}
+        entregas={estado.entregas}
+        resumenes={estado.resumenes}
+      />
     </main>
   );
 }
