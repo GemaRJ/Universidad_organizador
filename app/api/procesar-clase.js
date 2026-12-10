@@ -13,7 +13,6 @@ function prepararTextoParaAnalisis(texto = "", maxCaracteres = 45000) {
     return { textoUtil: limpio, truncado: false, totalChars: limpio.length };
   }
 
-  // Toma inicio y final para conservar presentación/conceptos y cierre/fechas si es muy largo
   const mitad = Math.floor(maxCaracteres / 2);
   const inicio = limpio.slice(0, mitad);
   const final = limpio.slice(-mitad);
@@ -81,28 +80,32 @@ export default async function handler(req, res) {
     );
 
     const prompt = [
-      "Eres un asistente académico en español. Tu tarea es elaborar un resumen COMPLETO, exhaustivo y bien estructurado de toda la clase a partir de la transcripción, apunte o imágenes.",
-      "IMPORTANTE: No hagas un resumen corto ni genérico. Cubre TODOS los temas, subtemas, ejemplos prácticos, definiciones, aclaraciones del profesor (incluyendo qué entra o no en examen o qué se recomienda repasar) y preguntas relevantes de clase.",
-      'Organiza el campo "resumen" en apartados claros separados por líneas en blanco (\\n\\n), usando viñetas o encabezados en texto plano dentro de cada apartado para que no se pierda ningún detalle importante.',
+      "Eres un asistente académico en español. Tu misión es redactar un resumen COMPLETO, exhaustivo y 100% FIEL a la transcripción, grabación o imágenes de clase.",
+      "Reglas estrictas de fidelidad:",
+      "- Cíñete estrictamente a lo que se dice o muestra en la grabación/apuntes: no inventes datos, definiciones ni conclusiones que no aparezcan en el contenido.",
+      "- Recorre toda la sesión de principio a fin (inicio, desarrollo, ejemplos, preguntas y cierre) para que no quede ningún bloque o tema importante sin reflejar.",
+      "- Conserva con fidelidad los nombres propios, conceptos, ejemplos/analogías, aclaraciones sobre qué entra o no en el examen, avisos de entregas/prácticas y dudas comentadas en clase.",
+      '- Organiza "resumen" en apartados claros separados por líneas en blanco (\\n\\n), respetando el orden y sentido real de la grabación.',
+      '- Envuelve entre [EXAMEN] y [/EXAMEN] dentro de "resumen" únicamente los puntos clave, criterios de evaluación, requisitos de examen/prácticas o advertencias importantes que el profesor indique explícitamente como relevantes para evaluar.',
       "Responde ÚNICAMENTE con un objeto JSON válido (sin markdown ni texto fuera del JSON) con esta estructura exacta:",
       "{",
-      '  "titulo": "Título claro y completo del tema o sesión",',
-      '  "resumen": "Resumen extenso y detallado dividido en apartados temáticos con \\n\\n entre bloques",',
-      '  "conceptosClave": ["Concepto 1: explicación precisa y completa", "Concepto 2: explicación precisa y completa"],',
+      '  "titulo": "Título claro y fiel al tema de la sesión",',
+      '  "resumen": "Resumen completo, detallado y fiel a la grabación, dividido en apartados con \\n\\n y con [EXAMEN]...[/EXAMEN] donde corresponda",',
+      '  "conceptosClave": ["Concepto 1: explicación fiel a lo tratado en clase", "Concepto 2: explicación fiel a lo tratado en clase"],',
       '  "fechasDetectadas": [',
-      '    { "id": "f1", "fecha": "YYYY-MM-DD o vacío si no hay fecha exacta", "tipo": "Entrega|Práctica|Examen|Defensa / Hito", "titulo": "Nombre del hito", "nota": "Detalle breve" }',
+      '    { "id": "f1", "fecha": "YYYY-MM-DD o vacío si no hay fecha exacta", "tipo": "Entrega|Práctica|Examen|Defensa / Hito", "titulo": "Nombre del hito", "nota": "Detalle fiel a la clase" }',
       "  ],",
       '  "testPreguntas": [',
       "    {",
       '      "id": "p1",',
-      '      "pregunta": "Pregunta tipo test clara sobre el contenido de la clase",',
+      '      "pregunta": "Pregunta tipo test clara basada estrictamente en el contenido de la clase",',
       '      "opciones": ["Opción A", "Opción B", "Opción C", "Opción D"],',
       '      "indiceCorrecta": 0,',
-      '      "explicacion": "Explicación clara de por qué es correcta"',
+      '      "explicacion": "Explicación basada en lo explicado en la grabación"',
       "    }",
       "  ]",
       "}",
-      "Incluye entre 5 y 6 preguntas de test que repasen distintos bloques de la clase y lista todos los conceptos clave relevantes.",
+      "Incluye entre 5 y 6 preguntas de test variadas que cubran distintos tramos de la sesión.",
       `Asignatura: ${asignatura}`,
       tituloTema ? `Título orientativo: ${tituloTema}` : "",
       fechaClase ? `Fecha de clase: ${fechaClase}` : "",
@@ -114,6 +117,7 @@ export default async function handler(req, res) {
     ]
       .filter(Boolean)
       .join("\n\n");
+
     const partesContenido = [{ text: prompt }];
     for (const img of imagenes.slice(0, 4)) {
       if (img?.mimeType && img?.data) {
@@ -127,7 +131,7 @@ export default async function handler(req, res) {
     }
 
     const url =
-      "https://generativelanguage.googleapis.com/v1beta/models/" +
+      "[https://generativelanguage.googleapis.com/v1beta/models/](https://generativelanguage.googleapis.com/v1beta/models/)" +
       MODELO_GEMINI +
       ":generateContent?key=" +
       encodeURIComponent(apiKey);
@@ -138,7 +142,7 @@ export default async function handler(req, res) {
       body: JSON.stringify({
         contents: [{ role: "user", parts: partesContenido }],
         generationConfig: {
-          temperature: 0.3,
+          temperature: 0.2,
           maxOutputTokens: 8192,
           responseMimeType: "application/json",
         },
