@@ -796,7 +796,7 @@ export default function App() {
   }
 
   return (
-    <main className="contenedor">
+    <main key={usuarioActivo} className="contenedor">
       <header className="bloque cabecera-sesion">
         <div>
           <h1>Organizador Universitario con IA</h1>
