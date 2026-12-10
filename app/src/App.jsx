@@ -19,13 +19,14 @@ export default function App() {
   const [fechaEntrega, setFechaEntrega] = useState('');
   const [notaEntrega, setNotaEntrega] = useState('');
 
-  // Estado para registro / análisis de apuntes o transcripciones de clase
+  // Estado para registro / análisis de apuntes, transcripciones o imágenes
   const [asignaturaNota, setAsignaturaNota] = useState(
     estado.asignaturas[0]?.nombre || 'General'
   );
   const [tituloNota, setTituloNota] = useState('');
   const [fechaNota, setFechaNota] = useState('');
   const [contenidoNota, setContenidoNota] = useState('');
+  const [imagenesNota, setImagenesNota] = useState([]);
 
   // Estado del analizador con IA (/api/procesar-clase)
   const [analizandoIA, setAnalizandoIA] = useState(false);
@@ -35,6 +36,8 @@ export default function App() {
   const [fechasAnadidasIds, setFechasAnadidasIds] = useState({});
   const [resumenExpandidoId, setResumenExpandidoId] = useState(null);
   const [filtroAsignaturaResumen, setFiltroAsignaturaResumen] = useState('Todas');
+  const [filtroTipoResumen, setFiltroTipoResumen] = useState('todos');
+  const [ordenCronologico, setOrdenCronologico] = useState('desc');
 
   useEffect(() => {
     guardarDatos(estado);
@@ -78,17 +81,25 @@ export default function App() {
 
   function registrarNotaManual(e) {
     e.preventDefault();
-    if (!tituloNota.trim() || !contenidoNota.trim()) return;
+    const tieneContenido = contenidoNota.trim() || imagenesNota.length > 0;
+    if (!tituloNota.trim() || !tieneContenido) return;
+
+    const textoGuardado =
+      contenidoNota.trim() ||
+      `Apunte con ${imagenesNota.length} imagen(es) adjunta(s): ${imagenesNota
+        .map((i) => i.nombre)
+        .join(', ')}`;
 
     const nuevaNota = {
       id: `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
       asignatura: asignaturaNota || 'General',
       titulo: tituloNota.trim(),
       fechaClase: fechaNota,
-      resumen: contenidoNota.trim(),
+      resumen: textoGuardado,
       conceptosClave: [],
       testPreguntas: [],
-      origen: 'manual'
+      origen: 'manual',
+      creadoEn: Date.now()
     };
 
     setEstado((prev) => ({
@@ -99,6 +110,7 @@ export default function App() {
     setTituloNota('');
     setFechaNota('');
     setContenidoNota('');
+    setImagenesNota([]);
   }
 
   async function manejarCargaArchivo(e) {
@@ -120,11 +132,67 @@ export default function App() {
     }
   }
 
+  function comprimirImagenEnCanvas(file, maxAncho = 1280, calidad = 0.8) {
+    return new Promise((resolve, reject) => {
+      const lector = new FileReader();
+      lector.onload = () => {
+        const img = new Image();
+        img.onload = () => {
+          let { width, height } = img;
+          if (width > maxAncho) {
+            height = Math.round((height * maxAncho) / width);
+            width = maxAncho;
+          }
+          const canvas = document.createElement('canvas');
+          canvas.width = width;
+          canvas.height = height;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, width, height);
+
+          const mimeSalida = file.type === 'image/png' ? 'image/png' : 'image/jpeg';
+          const dataUrl = canvas.toDataURL(mimeSalida, calidad);
+          const base64 = dataUrl.split(',')[1] || '';
+          resolve({
+            nombre: file.name,
+            mimeType: mimeSalida,
+            data: base64,
+            preview: dataUrl
+          });
+        };
+        img.onerror = () => reject(new Error('No se pudo cargar la imagen.'));
+        img.src = lector.result;
+      };
+      lector.onerror = () => reject(new Error('No se pudo leer el archivo de imagen.'));
+      lector.readAsDataURL(file);
+    });
+  }
+
+  async function manejarCargaImagenes(e) {
+    const archivos = Array.from(e.target.files || []);
+    if (archivos.length === 0) return;
+
+    try {
+      const procesadas = await Promise.all(
+        archivos.slice(0, 4).map((f) => comprimirImagenEnCanvas(f))
+      );
+      setImagenesNota((prev) => [...prev, ...procesadas].slice(0, 4));
+      setErrorIA('');
+    } catch (err) {
+      setErrorIA(err?.message || 'Error al procesar las imágenes.');
+    } finally {
+      e.target.value = '';
+    }
+  }
+
+  function quitarImagen(indice) {
+    setImagenesNota((prev) => prev.filter((_, idx) => idx !== indice));
+  }
+
   async function analizarConIA() {
     setErrorIA('');
-    if (!contenidoNota.trim()) {
+    if (!contenidoNota.trim() && imagenesNota.length === 0) {
       setErrorIA(
-        'Pega una transcripción o apunte, o carga un archivo de texto antes de analizar.'
+        'Pega una transcripción o apunte, carga un archivo de texto o sube al menos una imagen antes de analizar.'
       );
       return;
     }
@@ -138,7 +206,8 @@ export default function App() {
           asignatura: asignaturaNota || 'General',
           tituloTema: tituloNota.trim(),
           fechaClase: fechaNota,
-          texto: contenidoNota.trim()
+          texto: contenidoNota.trim(),
+          imagenes: imagenesNota.map(({ mimeType, data }) => ({ mimeType, data }))
         })
       });
 
@@ -174,7 +243,8 @@ export default function App() {
         resumen: datos.resumen || '',
         conceptosClave: Array.isArray(datos.conceptosClave) ? datos.conceptosClave : [],
         testPreguntas: Array.isArray(datos.testPreguntas) ? datos.testPreguntas : [],
-        origen: 'ia'
+        origen: 'ia',
+        creadoEn: Date.now()
       };
 
       const resultadoCompleto = {
@@ -190,7 +260,7 @@ export default function App() {
       }));
 
       setAnalisisActivo(resultadoCompleto);
-      setResumenExpandidoId(nuevoResumen.id);
+      setResumenExpandidoId(null);
       setRespuestasTest({});
       setFechasAnadidasIds({});
     } catch (err) {
@@ -207,6 +277,9 @@ export default function App() {
     }));
     if (resumenExpandidoId === id) {
       setResumenExpandidoId(null);
+    }
+    if (analisisActivo?.id === id) {
+      setAnalisisActivo(null);
     }
   }
 
@@ -256,6 +329,33 @@ export default function App() {
     );
   }, [estado.entregas]);
 
+  const resumenesFiltradosYOrdenados = useMemo(() => {
+    const filtrados = estado.resumenes.filter((r) => {
+      const coincideTipo =
+        filtroTipoResumen === 'todos' ||
+        (filtroTipoResumen === 'ia' && r.origen === 'ia') ||
+        (filtroTipoResumen === 'manual' && r.origen !== 'ia');
+      return coincideTipo;
+    });
+
+    return [...filtrados].sort((a, b) => {
+      const fechaA = a.fechaClase || '';
+      const fechaB = b.fechaClase || '';
+
+      if (fechaA && fechaB && fechaA !== fechaB) {
+        return ordenCronologico === 'asc'
+          ? fechaA.localeCompare(fechaB)
+          : fechaB.localeCompare(fechaA);
+      }
+      if (fechaA && !fechaB) return -1;
+      if (!fechaA && fechaB) return 1;
+
+      const creadoA = a.creadoEn || 0;
+      const creadoB = b.creadoEn || 0;
+      return ordenCronologico === 'asc' ? creadoA - creadoB : creadoB - creadoA;
+    });
+  }, [estado.resumenes, filtroTipoResumen, ordenCronologico]);
+
   const resumenesPorAsignatura = useMemo(() => {
     const nombresOrdenados = [
       ...estado.asignaturas.map((a) => a.nombre),
@@ -263,7 +363,7 @@ export default function App() {
     ];
 
     const grupos = {};
-    for (const r of estado.resumenes) {
+    for (const r of resumenesFiltradosYOrdenados) {
       const asig = r.asignatura || 'General';
       if (!grupos[asig]) grupos[asig] = [];
       grupos[asig].push(r);
@@ -281,11 +381,22 @@ export default function App() {
         (nombre) =>
           filtroAsignaturaResumen === 'Todas' || filtroAsignaturaResumen === nombre
       )
-      .map((nombre) => ({
-        asignatura: nombre,
-        items: grupos[nombre]
-      }));
-  }, [estado.asignaturas, estado.resumenes, filtroAsignaturaResumen]);
+      .map((nombre) => {
+        const items = grupos[nombre];
+        const totalIA = items.filter((x) => x.origen === 'ia').length;
+        const totalApuntes = items.length - totalIA;
+        return {
+          asignatura: nombre,
+          items,
+          totalIA,
+          totalApuntes
+        };
+      });
+  }, [
+    estado.asignaturas,
+    resumenesFiltradosYOrdenados,
+    filtroAsignaturaResumen
+  ]);
 
   function renderizarTest(preguntas = [], prefijoId = 'test') {
     if (!Array.isArray(preguntas) || preguntas.length === 0) return null;
@@ -499,7 +610,7 @@ export default function App() {
             placeholder="Tema o título de la clase (opcional si analiza IA)"
             value={tituloNota}
             onChange={(e) => setTituloNota(e.target.value)}
-            required={!analizandoIA}
+            required={!analizandoIA && imagenesNota.length === 0}
           />
 
           <input
@@ -518,14 +629,72 @@ export default function App() {
                 style={{ display: 'none' }}
               />
             </label>
+
+            <label className="boton-secundario" style={{ cursor: 'pointer' }}>
+              Subir imágenes / apuntes (máx. 4)
+              <input
+                type="file"
+                accept="image/png,image/jpeg,image/webp"
+                multiple
+                onChange={manejarCargaImagenes}
+                style={{ display: 'none' }}
+              />
+            </label>
           </div>
+
+          {imagenesNota.length > 0 && (
+            <div
+              style={{
+                gridColumn: '1 / -1',
+                display: 'flex',
+                gap: '10px',
+                flexWrap: 'wrap'
+              }}
+            >
+              {imagenesNota.map((img, idx) => (
+                <div
+                  key={`${img.nombre}-${idx}`}
+                  style={{
+                    border: '1px solid #d8cfc2',
+                    borderRadius: '8px',
+                    padding: '4px',
+                    backgroundColor: '#fff'
+                  }}
+                >
+                  <img
+                    src={img.preview}
+                    alt={img.nombre}
+                    style={{
+                      width: '96px',
+                      height: '72px',
+                      objectFit: 'cover',
+                      borderRadius: '6px',
+                      display: 'block'
+                    }}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => quitarImagen(idx)}
+                    style={{
+                      marginTop: '4px',
+                      width: '100%',
+                      padding: '2px 6px',
+                      fontSize: '0.74rem'
+                    }}
+                  >
+                    Quitar
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
 
           <textarea
             rows={5}
             placeholder="Pega aquí la transcripción de Teams, el texto de la grabación o tus notas de clase..."
             value={contenidoNota}
             onChange={(e) => setContenidoNota(e.target.value)}
-            required={!analizandoIA}
+            required={!analizandoIA && imagenesNota.length === 0}
             style={{ gridColumn: '1 / -1' }}
           />
 
@@ -558,10 +727,27 @@ export default function App() {
               backgroundColor: '#fcfaf6'
             }}
           >
-            <small style={{ color: obtenerColorAsignatura(analisisActivo.asignatura) }}>
-              {analisisActivo.asignatura}
-              {analisisActivo.fechaClase ? ` · ${analisisActivo.fechaClase}` : ''}
-            </small>
+            <div
+              style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                gap: '8px'
+              }}
+            >
+              <small style={{ color: obtenerColorAsignatura(analisisActivo.asignatura) }}>
+                Último análisis · {analisisActivo.asignatura}
+                {analisisActivo.fechaClase ? ` · ${analisisActivo.fechaClase}` : ''}
+              </small>
+              <button
+                type="button"
+                className="boton-secundario"
+                onClick={() => setAnalisisActivo(null)}
+                style={{ padding: '2px 8px', fontSize: '0.76rem' }}
+              >
+                Cerrar vista previa
+              </button>
+            </div>
             <h3 style={{ marginTop: '4px' }}>{analisisActivo.titulo}</h3>
             <p style={{ fontSize: '0.9rem' }}>{analisisActivo.resumen}</p>
 
@@ -627,175 +813,203 @@ export default function App() {
               }}
             >
               <h3 style={{ margin: 0 }}>
-                Guardados y resúmenes por asignatura ({estado.resumenes.length})
+                Guardados y resúmenes por asignatura ({resumenesFiltradosYOrdenados.length})
               </h3>
 
-              <select
-                value={filtroAsignaturaResumen}
-                onChange={(e) => setFiltroAsignaturaResumen(e.target.value)}
-                aria-label="Filtrar resúmenes por asignatura"
-                style={{ fontSize: '0.85rem', padding: '5px 8px' }}
-              >
-                <option value="Todas">Todas las asignaturas</option>
-                {estado.asignaturas.map((a) => (
-                  <option key={a.nombre} value={a.nombre}>
-                    {a.nombre}
-                  </option>
-                ))}
-                <option value="General">General (sin asignatura)</option>
-              </select>
+              <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                <select
+                  value={filtroAsignaturaResumen}
+                  onChange={(e) => setFiltroAsignaturaResumen(e.target.value)}
+                  aria-label="Filtrar por asignatura"
+                  style={{ fontSize: '0.84rem', padding: '5px 8px' }}
+                >
+                  <option value="Todas">Todas las asignaturas</option>
+                  {estado.asignaturas.map((a) => (
+                    <option key={a.nombre} value={a.nombre}>
+                      {a.nombre}
+                    </option>
+                  ))}
+                  <option value="General">General (sin asignatura)</option>
+                </select>
+
+                <select
+                  value={filtroTipoResumen}
+                  onChange={(e) => setFiltroTipoResumen(e.target.value)}
+                  aria-label="Filtrar por tipo de contenido"
+                  style={{ fontSize: '0.84rem', padding: '5px 8px' }}
+                >
+                  <option value="todos">Todo (IA y apuntes)</option>
+                  <option value="ia">Solo resúmenes y test IA</option>
+                  <option value="manual">Solo apuntes / transcripciones</option>
+                </select>
+
+                <button
+                  type="button"
+                  className="boton-secundario"
+                  onClick={() =>
+                    setOrdenCronologico((prev) => (prev === 'desc' ? 'asc' : 'desc'))
+                  }
+                  style={{ fontSize: '0.82rem', padding: '5px 10px' }}
+                >
+                  Orden: {ordenCronologico === 'desc' ? 'Más recientes' : 'Más antiguos'}
+                </button>
+              </div>
             </div>
 
-            {resumenesPorAsignatura.map((grupo) => {
-              const colorAsig = obtenerColorAsignatura(grupo.asignatura);
-              return (
-                <div
-                  key={grupo.asignatura}
-                  style={{
-                    marginTop: '14px',
-                    padding: '12px',
-                    borderRadius: '8px',
-                    border: '1px solid #e2d8c8',
-                    borderLeft: `4px solid ${colorAsig}`,
-                    backgroundColor: '#fdfbf7'
-                  }}
-                >
+            {resumenesPorAsignatura.length === 0 ? (
+              <p style={{ fontSize: '0.86rem', color: '#666' }}>
+                No hay elementos que coincidan con el filtro seleccionado.
+              </p>
+            ) : (
+              resumenesPorAsignatura.map((grupo) => {
+                const colorAsig = obtenerColorAsignatura(grupo.asignatura);
+                return (
                   <div
+                    key={grupo.asignatura}
                     style={{
-                      display: 'flex',
-                      justifyContent: 'space-between',
-                      alignItems: 'center',
-                      marginBottom: '8px'
+                      marginTop: '14px',
+                      padding: '12px',
+                      borderRadius: '8px',
+                      border: '1px solid #e2d8c8',
+                      borderLeft: `4px solid ${colorAsig}`,
+                      backgroundColor: '#fdfbf7'
                     }}
                   >
-                    <strong style={{ color: colorAsig, fontSize: '0.95rem' }}>
-                      {grupo.asignatura} ({grupo.items.length})
-                    </strong>
-                  </div>
+                    <div
+                      style={{
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        flexWrap: 'wrap',
+                        gap: '8px',
+                        marginBottom: '8px'
+                      }}
+                    >
+                      <strong style={{ color: colorAsig, fontSize: '0.95rem' }}>
+                        {grupo.asignatura} ({grupo.items.length})
+                      </strong>
+                      <small style={{ color: '#666' }}>
+                        {grupo.totalIA} resumen(es) IA · {grupo.totalApuntes} apunte(s)/transcripción(es)
+                      </small>
+                    </div>
 
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                    {grupo.items.map((r) => {
-                      const expandido = resumenExpandidoId === r.id;
-                      const tieneTest =
-                        Array.isArray(r.testPreguntas) && r.testPreguntas.length > 0;
-                      const tieneConceptos =
-                        Array.isArray(r.conceptosClave) && r.conceptosClave.length > 0;
-                      const textoLargo = String(r.resumen || '').length > 160;
-                      const mostrarTodo =
-                        expandido || (!textoLargo && !tieneTest && !tieneConceptos);
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                      {grupo.items.map((r) => {
+                        const expandido = resumenExpandidoId === r.id;
+                        const tieneTest =
+                          Array.isArray(r.testPreguntas) && r.testPreguntas.length > 0;
+                        const tieneConceptos =
+                          Array.isArray(r.conceptosClave) && r.conceptosClave.length > 0;
+                        const textoLargo = String(r.resumen || '').length > 150;
+                        const mostrarTodo =
+                          expandido || (!textoLargo && !tieneTest && !tieneConceptos);
 
-                      return (
-                        <div
-                          key={r.id}
-                          style={{
-                            padding: '8px 10px',
-                            borderRadius: '6px',
-                            border: '1px solid #eae2d5',
-                            backgroundColor: '#ffffff',
-                            fontSize: '0.84rem',
-                            lineHeight: 1.4
-                          }}
-                        >
+                        return (
                           <div
+                            key={r.id}
                             style={{
-                              display: 'flex',
-                              justifyContent: 'space-between',
-                              alignItems: 'baseline',
-                              gap: '8px',
-                              flexWrap: 'wrap'
+                              padding: '8px 10px',
+                              borderRadius: '6px',
+                              border: '1px solid #eae2d5',
+                              backgroundColor: '#ffffff',
+                              fontSize: '0.84rem',
+                              lineHeight: 1.4
                             }}
                           >
-                            <div>
-                              <strong>{r.titulo}</strong>{' '}
-                              <small style={{ color: '#666' }}>
-                                · {r.origen === 'ia' ? 'Resumen IA' : 'Apunte / transcripción'}
-                                {r.fechaClase ? ` · ${r.fechaClase}` : ''}
-                              </small>
-                            </div>
+                            <div
+                              style={{
+                                display: 'flex',
+                                justifyContent: 'space-between',
+                                alignItems: 'baseline',
+                                gap: '8px',
+                                flexWrap: 'wrap'
+                              }}
+                            >
+                              <div>
+                                <strong>{r.titulo}</strong>{' '}
+                                <small style={{ color: '#666' }}>
+                                  · {r.origen === 'ia' ? 'Resumen IA' : 'Apunte / transcripción'}
+                                  {r.fechaClase ? ` · ${r.fechaClase}` : ''}
+                                  {tieneTest ? ` · ${r.testPreguntas.length} preg. test` : ''}
+                                </small>
+                              </div>
 
-                            <div style={{ display: 'flex', gap: '6px' }}>
-                              {(textoLargo || tieneConceptos || tieneTest) && (
+                              <div style={{ display: 'flex', gap: '6px' }}>
+                                {(textoLargo || tieneConceptos || tieneTest) && (
+                                  <button
+                                    type="button"
+                                    className="boton-secundario"
+                                    onClick={() =>
+                                      setResumenExpandidoId(expandido ? null : r.id)
+                                    }
+                                    style={{ padding: '2px 8px', fontSize: '0.76rem' }}
+                                  >
+                                    {expandido ? 'Ocultar' : 'Ver detalle'}
+                                  </button>
+                                )}
                                 <button
                                   type="button"
-                                  className="boton-secundario"
-                                  onClick={() =>
-                                    setResumenExpandidoId(expandido ? null : r.id)
-                                  }
+                                  onClick={() => eliminarResumen(r.id)}
                                   style={{ padding: '2px 8px', fontSize: '0.76rem' }}
                                 >
-                                  {expandido ? 'Ocultar' : 'Ver detalle'}
+                                  Borrar
                                 </button>
-                              )}
-                              <button
-                                type="button"
-                                onClick={() => eliminarResumen(r.id)}
-                                style={{ padding: '2px 8px', fontSize: '0.76rem' }}
-                              >
-                                Borrar
-                              </button>
+                              </div>
                             </div>
+
+                            <p
+                              style={{
+                                margin: '6px 0 0',
+                                fontSize: '0.82rem',
+                                color: '#333',
+                                ...(mostrarTodo
+                                  ? { maxHeight: '260px', overflowY: 'auto' }
+                                  : {
+                                      display: '-webkit-box',
+                                      WebkitLineClamp: 2,
+                                      WebkitBoxOrient: 'vertical',
+                                      overflow: 'hidden'
+                                    })
+                              }}
+                            >
+                              {r.resumen}
+                            </p>
+
+                            {expandido && (
+                              <div style={{ marginTop: '8px' }}>
+                                {tieneConceptos && (
+                                  <div>
+                                    <strong>Conceptos clave:</strong>
+                                    <ul style={{ margin: '4px 0', paddingLeft: '18px' }}>
+                                      {r.conceptosClave.map((c, idxC) => (
+                                        <li key={`${r.id}-c-${idxC}`}>{c}</li>
+                                      ))}
+                                    </ul>
+                                  </div>
+                                )}
+                                {tieneTest &&
+                                  renderizarTest(r.testPreguntas, `guardado-${r.id}`)}
+                              </div>
+                            )}
                           </div>
-
-                          <p
-                            style={{
-                              margin: '6px 0 0',
-                              fontSize: '0.82rem',
-                              color: '#333',
-                              ...(mostrarTodo
-                                ? { maxHeight: '260px', overflowY: 'auto' }
-                                : {
-                                    display: '-webkit-box',
-                                    WebkitLineClamp: 2,
-                                    WebkitBoxOrient: 'vertical',
-                                    overflow: 'hidden'
-                                  })
-                            }}
-                          >
-                            {r.resumen}
-                          </p>
-
-                          {expandido && (
-                            <div style={{ marginTop: '8px' }}>
-                              {tieneConceptos && (
-                                <div>
-                                  <strong>Conceptos clave:</strong>
-                                  <ul style={{ margin: '4px 0', paddingLeft: '18px' }}>
-                                    {r.conceptosClave.map((c, idxC) => (
-                                      <li key={`${r.id}-c-${idxC}`}>{c}</li>
-                                    ))}
-                                  </ul>
-                                </div>
-                              )}
-                              {tieneTest &&
-                                renderizarTest(r.testPreguntas, `guardado-${r.id}`)}
-                            </div>
-                          )}
-                        </div>
-                      );
-                    })}
+                        );
+                      })}
+                    </div>
                   </div>
-                </div>
-              );
-            })}
+                );
+              })
+            )}
           </div>
         )}
       </section>
 
-     <CalendarioAnual
-        asignaturas={estado.asignaturas}
-        entregas={estado.entregas}
-        resumenes={estado.resumenes}
-        onAgregarEntrega={(nueva) =>
+      <CalendarioAnual asignaturas="{estado.asignaturas}" entregas="{estado.entregas}" onAgregarEntrega="{(nueva)" resumenes="{estado.resumenes}">
           setEstado((prev) => ({ ...prev, entregas: [...prev.entregas, nueva] }))
         }
         onEliminarEntrega={eliminarEntrega}
       />
 
-      <ChatEstudio
-        asignaturas={estado.asignaturas}
-        entregas={estado.entregas}
-        resumenes={estado.resumenes}
-      />
+      <ChatEstudio asignaturas="{estado.asignaturas}" entregas="{estado.entregas}" resumenes="{estado.resumenes}"/>
     </main>
   );
 }

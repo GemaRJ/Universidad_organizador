@@ -67,18 +67,21 @@ export default async function handler(req, res) {
     const tituloTema = String(body.tituloTema || "").trim();
     const fechaClase = String(body.fechaClase || "").trim();
     const texto = String(body.texto || "").trim();
+    const imagenes = Array.isArray(body.imagenes) ? body.imagenes : [];
 
-    if (!texto) {
-      return res
-        .status(400)
-        .json({ error: "El texto de la clase o transcripción está vacío." });
+    if (!texto && imagenes.length === 0) {
+      return res.status(400).json({
+        error:
+          "Escribe un apunte o transcripción, o adjunta al menos una imagen.",
+      });
     }
 
-    const { textoUtil, truncado, totalChars } =
-      prepararTextoParaAnalisis(texto);
+    const { textoUtil, truncado, totalChars } = prepararTextoParaAnalisis(
+      texto || "Analiza las imágenes adjuntas de la clase o apunte.",
+    );
 
     const prompt = [
-      "Eres un asistente académico en español. Analiza la siguiente transcripción o apunte de clase.",
+      "Eres un asistente académico en español. Analiza la información de clase (texto, transcripción y/o imágenes de pizarra, apuntes o diapositivas).",
       "Responde ÚNICAMENTE con un objeto JSON válido (sin markdown ni texto fuera del JSON) con esta estructura exacta:",
       "{",
       '  "titulo": "Título claro y breve del tema o sesión",',
@@ -101,7 +104,7 @@ export default async function handler(req, res) {
       tituloTema ? `Título orientativo: ${tituloTema}` : "",
       fechaClase ? `Fecha de clase: ${fechaClase}` : "",
       truncado
-        ? `Nota: Transcripción larga (${totalChars} caracteres); se analiza muestra representativa.`
+        ? `Nota: Texto largo (${totalChars} caracteres); se analiza muestra representativa.`
         : "",
       "Contenido de la clase:",
       textoUtil,
@@ -109,8 +112,20 @@ export default async function handler(req, res) {
       .filter(Boolean)
       .join("\n\n");
 
+    const partesContenido = [{ text: prompt }];
+    for (const img of imagenes.slice(0, 4)) {
+      if (img?.mimeType && img?.data) {
+        partesContenido.push({
+          inlineData: {
+            mimeType: img.mimeType,
+            data: img.data,
+          },
+        });
+      }
+    }
+
     const url =
-      "https://generativelanguage.googleapis.com/v1beta/models/" +
+      "[https://generativelanguage.googleapis.com/v1beta/models/](https://generativelanguage.googleapis.com/v1beta/models/)" +
       MODELO_GEMINI +
       ":generateContent?key=" +
       encodeURIComponent(apiKey);
@@ -119,7 +134,7 @@ export default async function handler(req, res) {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        contents: [{ role: "user", parts: [{ text: prompt }] }],
+        contents: [{ role: "user", parts: partesContenido }],
         generationConfig: {
           temperature: 0.3,
           responseMimeType: "application/json",
