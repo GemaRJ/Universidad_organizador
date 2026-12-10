@@ -139,7 +139,7 @@ export default function App() {
   }, [usuarioActivo, estado]);
 
   function manejarLogin(nombreUsuario) {
-    const limpio = String(nombreUsuario || 'invitado').trim();
+    const limpio = String(nombreUsuario || 'invitado').trim() || 'invitado';
     try {
       sessionStorage.setItem(CLAVE_SESION, limpio);
     } catch {
@@ -147,8 +147,8 @@ export default function App() {
     }
     const datosUsuario = cargarDatos(limpio);
     setEstado(datosUsuario);
-    setAsignaturaEntrega(datosUsuario.asignaturas[0]?.nombre || 'General');
-    setAsignaturaNota(datosUsuario.asignaturas[0]?.nombre || 'General');
+    setAsignaturaEntrega(datosUsuario.asignaturas?.[0]?.nombre || 'General');
+    setAsignaturaNota(datosUsuario.asignaturas?.[0]?.nombre || 'General');
     setFiltroAsignaturaResumen('Todas');
     setAsignaturaEditandoOriginal('');
     setAvisoAsignatura('');
@@ -158,7 +158,10 @@ export default function App() {
     setFechasAnadidasIds({});
     setErrorIA('');
     setUsuarioActivo(limpio);
-    window.scrollTo({ top: 0, behavior: 'instant' });
+
+    requestAnimationFrame(() => {
+      window.scrollTo({ top: 0, behavior: 'auto' });
+    });
   }
 
   function cerrarSesion() {
