@@ -125,7 +125,7 @@ export default async function handler(req, res) {
     }
 
     const url =
-      "[https://generativelanguage.googleapis.com/v1beta/models/](https://generativelanguage.googleapis.com/v1beta/models/)" +
+      "https://generativelanguage.googleapis.com/v1beta/models/" +
       MODELO_GEMINI +
       ":generateContent?key=" +
       encodeURIComponent(apiKey);
