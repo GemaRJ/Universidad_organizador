@@ -107,14 +107,13 @@ export default function LoginPantalla({ onLoginExitoso }) {
               textAlign: 'left'
             }}
           >
-            <strong>Protección de datos y uso de IA:</strong> Tus asignaturas, entregas,
-            resúmenes y la huella SHA-256 de tu clave se guardan en el almacenamiento local de
-            este navegador. Al analizar apuntes o usar el chat con IA, los textos o imágenes
-            enviados se procesan para generar la respuesta y consumen cuota del servicio de IA
-            (actualmente en nivel gratuito, sujeto a límites de uso)[cite: 3]. No subas datos
-            personales sensibles, información confidencial ni materiales de terceros sin permiso, y
-            guarda copia de tus resúmenes importantes.
-          </div>
+            <strong>Protección de datos y uso de IA:</strong> Tus asignaturas, entregas, resúmenes y
+  datos de acceso se guardan en el almacenamiento local de este navegador. Al analizar apuntes
+  o usar el chat con IA, el texto o las imágenes que envíes se procesan para generar la
+  respuesta y consumen cuota del servicio de IA (sujeto a límites de uso). No subas datos
+  personales sensibles, información confidencial ni materiales de terceros sin permiso, y guarda
+  copia de tus resúmenes importantes.
+</div>
         </header>
 
         <form onSubmit={manejarEnvio} className="login-formulario">
