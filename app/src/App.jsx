@@ -58,7 +58,15 @@ function renderizarNotaRapidaExamen(resumenTexto = '') {
       <strong style={{ display: 'block', marginBottom: '4px', color: '#991b1b' }}>
         Nota rápida para el examen
       </strong>
-      <ul style={{ margin: 0, paddingLeft: '18px', display: 'flex', flexDirection: 'column', gap: '4px' }}>
+      <ul
+        style={{
+          margin: 0,
+          paddingLeft: '18px',
+          display: 'flex',
+          flexDirection: 'column',
+          gap: '4px'
+        }}
+      >
         {puntos.map((punto, i) => (
           <li key={`nota-ex-${i}`}>
             Profesor dice que es importante de cara al examen: {punto}
@@ -1218,19 +1226,6 @@ export default function App() {
         resumenes={estado.resumenes}
       />
 
-      <footer
-        className="bloque"
-        style={{
-          marginTop: '24px',
-          textAlign: 'center',
-          fontSize: '0.82rem',
-          color: '#555'
-        }}
-      >
-        <p style={{ margin: 0 }}>
-          Autoría y diseño original: <strong>Gema Rodríguez Jorge</strong> · Todos los derechos
-          reservados · Obra registrada / en proceso de patente.
-        </p>
       <footer
         className="bloque"
         style={{
