@@ -1,10 +1,10 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 
 const MENSAJE_INICIAL = {
   id: 1,
   autor: 'ia',
   texto:
-    'Hola. Pregúntame por tus entregas reales, próximas fechas, una asignatura concreta, tus apuntes o cómo priorizar tu semana.'
+    'Hola. Elige una asignatura o un resumen concreto (opcional) y escríbeme tu duda sobre tus entregas, fechas o apuntes.'
 };
 
 export default function ChatEstudio({
@@ -15,7 +15,14 @@ export default function ChatEstudio({
   const [abierto, setAbierto] = useState(false);
   const [entrada, setEntrada] = useState('');
   const [enviando, setEnviando] = useState(false);
+  const [asignaturaFiltro, setAsignaturaFiltro] = useState('Todas');
+  const [resumenIdSeleccionado, setResumenIdSeleccionado] = useState('todos');
   const [mensajes, setMensajes] = useState([MENSAJE_INICIAL]);
+
+  const resumenesDisponibles = useMemo(() => {
+    if (asignaturaFiltro === 'Todas') return resumenes;
+    return resumenes.filter((r) => r.asignatura === asignaturaFiltro);
+  }, [resumenes, asignaturaFiltro]);
 
   function abrirOAlternarChat() {
     if (abierto) {
@@ -29,15 +36,32 @@ export default function ChatEstudio({
     setAbierto(false);
     setEntrada('');
     setEnviando(false);
+    setAsignaturaFiltro('Todas');
+    setResumenIdSeleccionado('todos');
     setMensajes([{ ...MENSAJE_INICIAL, id: Date.now() }]);
+  }
+
+  function manejarCambioAsignatura(e) {
+    setAsignaturaFiltro(e.target.value);
+    setResumenIdSeleccionado('todos');
   }
 
   function responderConDatosReales(pregunta) {
     const q = pregunta.toLowerCase();
 
-    const asignaturaMencionada = asignaturas.find((a) =>
-      q.includes(a.nombre.toLowerCase())
-    );
+    if (resumenIdSeleccionado !== 'todos') {
+      const resElegido = resumenes.find((r) => r.id === resumenIdSeleccionado);
+      if (resElegido) {
+        return `Resumen seleccionado (${resElegido.asignatura}): ${resElegido.titulo}. ${String(
+          resElegido.resumen || ''
+        ).slice(0, 300)}...`;
+      }
+    }
+
+    const asignaturaMencionada =
+      asignaturaFiltro !== 'Todas'
+        ? asignaturas.find((a) => a.nombre === asignaturaFiltro)
+        : asignaturas.find((a) => q.includes(a.nombre.toLowerCase()));
 
     if (asignaturaMencionada) {
       const nombreAsig = asignaturaMencionada.nombre;
@@ -122,35 +146,51 @@ export default function ChatEstudio({
 
   async function consultarAgenteIA(pregunta) {
     const q = pregunta.toLowerCase();
-    const asignaturaMencionada = asignaturas.find((a) =>
-      q.includes(a.nombre.toLowerCase())
-    );
 
-    const resumenesRelevantes = asignaturaMencionada
-      ? resumenes.filter((r) => r.asignatura === asignaturaMencionada.nombre)
-      : resumenes;
+    const asignaturaObjetivo =
+      asignaturaFiltro !== 'Todas'
+        ? asignaturaFiltro
+        : asignaturas.find((a) => q.includes(a.nombre.toLowerCase()))?.nombre || null;
+
+    let resumenesContexto = [];
+    if (resumenIdSeleccionado !== 'todos') {
+      const elegido = resumenes.find((r) => r.id === resumenIdSeleccionado);
+      if (elegido) resumenesContexto = [elegido];
+    } else if (asignaturaObjetivo) {
+      resumenesContexto = resumenes
+        .filter((r) => r.asignatura === asignaturaObjetivo)
+        .slice(0, 6);
+    } else {
+      resumenesContexto = resumenes.slice(0, 6);
+    }
+
+    const entregasContexto = entregas
+      .filter((e) => !e.completada)
+      .filter((e) => !asignaturaObjetivo || e.asignatura === asignaturaObjetivo)
+      .slice(0, 15);
 
     const contextoCompleto = [
       `Asignaturas: ${
         asignaturas.map((a) => `${a.nombre} (${a.cuatrimestre})`).join('; ') || 'Ninguna'
       }`,
+      `Filtro activo: ${
+        asignaturaObjetivo ? `Asignatura ${asignaturaObjetivo}` : 'Todas las asignaturas'
+      }`,
       `Entregas pendientes: ${
-        entregas
-          .filter((e) => !e.completada)
-          .slice(0, 15)
+        entregasContexto
           .map(
             (e) =>
               `${e.fecha || 'sin fecha'} | ${e.asignatura} | ${e.tipo || 'Entrega'}: ${e.titulo}`
           )
           .join(' ; ') || 'Ninguna'
       }`,
-      `Resúmenes y apuntes guardados (completos): ${
-        resumenesRelevantes
-          .slice(0, 8)
+      `Resúmenes y apuntes seleccionados (completos): ${
+        resumenesContexto
           .map((r) => {
-            const conceptos = Array.isArray(r.conceptosClave) && r.conceptosClave.length > 0
-              ? ` | Conceptos: ${r.conceptosClave.join(' ; ')}`
-              : '';
+            const conceptos =
+              Array.isArray(r.conceptosClave) && r.conceptosClave.length > 0
+                ? ` | Conceptos: ${r.conceptosClave.join(' ; ')}`
+                : '';
             return `[${r.asignatura}${r.fechaClase ? ` · ${r.fechaClase}` : ''}] ${r.titulo}: ${
               r.resumen || ''
             }${conceptos}`;
@@ -163,7 +203,7 @@ export default function ChatEstudio({
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        asignatura: asignaturaMencionada?.nombre || 'General',
+        asignatura: asignaturaObjetivo || 'General',
         tituloTema: 'Consulta de asistente de estudio',
         texto: [
           'Responde como asistente de estudio claro, útil y bien estructurado en español basándote en los resúmenes, apuntes, asignaturas y entregas del usuario.',
@@ -236,6 +276,53 @@ export default function ChatEstudio({
             </button>
           </div>
 
+          <div
+            style={{
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '6px',
+              padding: '8px 10px',
+              borderBottom: '1px solid #e2d8c8',
+              backgroundColor: '#faf7f2'
+            }}
+          >
+            <select
+              value={asignaturaFiltro}
+              onChange={manejarCambioAsignatura}
+              aria-label="Elegir asignatura para el asistente"
+              style={{ fontSize: '0.8rem', padding: '4px 6px' }}
+              disabled={enviando}
+            >
+              <option value="Todas">Todas las asignaturas</option>
+              {asignaturas.map((a) => (
+                <option key={a.nombre} value={a.nombre}>
+                  {a.nombre}
+                </option>
+              ))}
+              <option value="General">General</option>
+            </select>
+
+            <select
+              value={resumenIdSeleccionado}
+              onChange={(e) => setResumenIdSeleccionado(e.target.value)}
+              aria-label="Elegir resumen guardado como contexto"
+              style={{ fontSize: '0.8rem', padding: '4px 6px' }}
+              disabled={enviando || resumenesDisponibles.length === 0}
+            >
+              <option value="todos">
+                {resumenesDisponibles.length > 0
+                  ? 'Todos los resúmenes (contexto general)'
+                  : 'Sin resúmenes en esta asignatura'}
+              </option>
+              {resumenesDisponibles.map((r) => (
+                <option key={r.id} value={r.id}>
+                  {r.titulo}
+                  {r.fechaClase ? ` (${r.fechaClase})` : ''}
+                </option>
+              ))}
+            </select>
+          </div>
+
           <div className="chat-mensajes">
             {mensajes.map((m) => (
               <div
@@ -256,7 +343,7 @@ export default function ChatEstudio({
           <form onSubmit={enviarMensaje} className="chat-formulario">
             <input
               type="text"
-              placeholder="Ej: ¿Qué tengo de Redes? o duda sobre un resumen..."
+              placeholder="Escribe tu duda sobre la clase o entregas..."
               value={entrada}
               onChange={(e) => setEntrada(e.target.value)}
               disabled={enviando}
