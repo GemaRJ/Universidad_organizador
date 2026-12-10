@@ -34,6 +34,7 @@ export default function App() {
   const [respuestasTest, setRespuestasTest] = useState({});
   const [fechasAnadidasIds, setFechasAnadidasIds] = useState({});
   const [resumenExpandidoId, setResumenExpandidoId] = useState(null);
+  const [filtroAsignaturaResumen, setFiltroAsignaturaResumen] = useState('Todas');
 
   useEffect(() => {
     guardarDatos(estado);
@@ -86,7 +87,8 @@ export default function App() {
       fechaClase: fechaNota,
       resumen: contenidoNota.trim(),
       conceptosClave: [],
-      testPreguntas: []
+      testPreguntas: [],
+      origen: 'manual'
     };
 
     setEstado((prev) => ({
@@ -150,7 +152,8 @@ export default function App() {
         fechaClase: fechaNota,
         resumen: datos.resumen || '',
         conceptosClave: Array.isArray(datos.conceptosClave) ? datos.conceptosClave : [],
-        testPreguntas: Array.isArray(datos.testPreguntas) ? datos.testPreguntas : []
+        testPreguntas: Array.isArray(datos.testPreguntas) ? datos.testPreguntas : [],
+        origen: 'ia'
       };
 
       const resultadoCompleto = {
@@ -173,6 +176,16 @@ export default function App() {
       setErrorIA(err?.message || 'No se pudo completar el análisis con IA.');
     } finally {
       setAnalizandoIA(false);
+    }
+  }
+
+  function eliminarResumen(id) {
+    setEstado((prev) => ({
+      ...prev,
+      resumenes: prev.resumenes.filter((item) => item.id !== id)
+    }));
+    if (resumenExpandidoId === id) {
+      setResumenExpandidoId(null);
     }
   }
 
@@ -222,12 +235,46 @@ export default function App() {
     );
   }, [estado.entregas]);
 
+  const resumenesPorAsignatura = useMemo(() => {
+    const nombresOrdenados = [
+      ...estado.asignaturas.map((a) => a.nombre),
+      'General'
+    ];
+
+    const grupos = {};
+    for (const r of estado.resumenes) {
+      const asig = r.asignatura || 'General';
+      if (!grupos[asig]) grupos[asig] = [];
+      grupos[asig].push(r);
+    }
+
+    // Incluir también asignaturas que existan solo en resúmenes guardados
+    for (const asig of Object.keys(grupos)) {
+      if (!nombresOrdenados.includes(asig)) {
+        nombresOrdenados.push(asig);
+      }
+    }
+
+    return nombresOrdenados
+      .filter((nombre) => (grupos[nombre]?.length || 0) > 0)
+      .filter(
+        (nombre) =>
+          filtroAsignaturaResumen === 'Todas' || filtroAsignaturaResumen === nombre
+      )
+      .map((nombre) => ({
+        asignatura: nombre,
+        items: grupos[nombre]
+      }));
+  }, [estado.asignaturas, estado.resumenes, filtroAsignaturaResumen]);
+
   function renderizarTest(preguntas = [], prefijoId = 'test') {
     if (!Array.isArray(preguntas) || preguntas.length === 0) return null;
 
     return (
-      <div style={{ marginTop: '14px' }}>
-        <h4>Test de repaso ({preguntas.length} preguntas)</h4>
+      <div style={{ marginTop: '12px' }}>
+        <h4 style={{ fontSize: '0.92rem', marginBottom: '6px' }}>
+          Test de repaso ({preguntas.length} preguntas)
+        </h4>
         {preguntas.map((preg, idx) => {
           const clave = `${prefijoId}-${preg.id || idx}`;
           const elegida = respuestasTest[clave];
@@ -240,18 +287,19 @@ export default function App() {
               style={{
                 border: '1px solid #d8cfc2',
                 borderRadius: '8px',
-                padding: '12px',
-                marginTop: '10px',
-                backgroundColor: '#faf7f2'
+                padding: '10px',
+                marginTop: '8px',
+                backgroundColor: '#faf7f2',
+                fontSize: '0.86rem'
               }}
             >
-              <p style={{ margin: '0 0 8px' }}>
+              <p style={{ margin: '0 0 6px' }}>
                 <strong>
                   {idx + 1}. {preg.pregunta}
                 </strong>
               </p>
 
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '5px' }}>
                 {preg.opciones.map((opcion, idxOp) => {
                   const seleccionada = elegida === idxOp;
                   return (
@@ -262,7 +310,9 @@ export default function App() {
                       onClick={() => seleccionarOpcionTest(clave, idxOp)}
                       style={{
                         textAlign: 'left',
-                        fontWeight: seleccionada ? '600' : '400'
+                        fontWeight: seleccionada ? '600' : '400',
+                        fontSize: '0.84rem',
+                        padding: '6px 10px'
                       }}
                     >
                       {opcion}
@@ -272,7 +322,7 @@ export default function App() {
               </div>
 
               {haRespondido && (
-                <p style={{ marginTop: '8px', marginBottom: 0 }}>
+                <p style={{ marginTop: '6px', marginBottom: 0 }}>
                   <strong>{esCorrecta ? '¡Correcta!' : 'Revisa esta pregunta.'}</strong>{' '}
                   {preg.explicacion}
                 </p>
@@ -484,7 +534,7 @@ export default function App() {
           <div
             style={{
               marginTop: '18px',
-              padding: '16px',
+              padding: '14px',
               borderRadius: '10px',
               border: '1px solid #cfc4b4',
               backgroundColor: '#fcfaf6'
@@ -495,12 +545,12 @@ export default function App() {
               {analisisActivo.fechaClase ? ` · ${analisisActivo.fechaClase}` : ''}
             </small>
             <h3 style={{ marginTop: '4px' }}>{analisisActivo.titulo}</h3>
-            <p>{analisisActivo.resumen}</p>
+            <p style={{ fontSize: '0.9rem' }}>{analisisActivo.resumen}</p>
 
             {analisisActivo.conceptosClave?.length > 0 && (
-              <div style={{ marginTop: '12px' }}>
-                <h4>Conceptos clave</h4>
-                <ul>
+              <div style={{ marginTop: '10px' }}>
+                <h4 style={{ fontSize: '0.92rem' }}>Conceptos clave</h4>
+                <ul style={{ fontSize: '0.88rem' }}>
                   {analisisActivo.conceptosClave.map((concepto, i) => (
                     <li key={`conc-${i}`}>{concepto}</li>
                   ))}
@@ -509,13 +559,13 @@ export default function App() {
             )}
 
             {analisisActivo.fechasDetectadas?.length > 0 && (
-              <div style={{ marginTop: '12px' }}>
-                <h4>Fechas detectadas en la clase</h4>
-                <ul>
+              <div style={{ marginTop: '10px' }}>
+                <h4 style={{ fontSize: '0.92rem' }}>Fechas detectadas en la clase</h4>
+                <ul style={{ fontSize: '0.88rem' }}>
                   {analisisActivo.fechasDetectadas.map((f) => {
                     const yaAnadida = Boolean(fechasAnadidasIds[f.id]);
                     return (
-                      <li key={f.id} style={{ marginBottom: '8px' }}>
+                      <li key={f.id} style={{ marginBottom: '6px' }}>
                         <strong>{f.fecha || 'Fecha por confirmar'}</strong> — [{f.tipo}]{' '}
                         <strong>{f.titulo}</strong>
                         {f.nota ? ` (${f.nota})` : ''}
@@ -528,8 +578,8 @@ export default function App() {
                             }
                             style={{
                               marginLeft: '10px',
-                              padding: '4px 10px',
-                              fontSize: '0.8rem'
+                              padding: '3px 9px',
+                              fontSize: '0.78rem'
                             }}
                           >
                             {yaAnadida ? 'Añadida al calendario' : 'Añadir al calendario'}
@@ -547,65 +597,167 @@ export default function App() {
         )}
 
         {estado.resumenes.length > 0 && (
-          <div style={{ marginTop: '20px' }}>
-            <h3>Resúmenes y temas guardados ({estado.resumenes.length})</h3>
-            <ul style={{ marginTop: '10px' }}>
-              {estado.resumenes.map((r) => {
-                const expandido = resumenExpandidoId === r.id;
-                const tieneTest = Array.isArray(r.testPreguntas) && r.testPreguntas.length > 0;
-                const tieneConceptos =
-                  Array.isArray(r.conceptosClave) && r.conceptosClave.length > 0;
+          <div style={{ marginTop: '22px' }}>
+            <div
+              style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                flexWrap: 'wrap',
+                gap: '10px',
+                marginBottom: '12px'
+              }}
+            >
+              <h3 style={{ margin: 0 }}>
+                Guardados y resúmenes por asignatura ({estado.resumenes.length})
+              </h3>
 
-                return (
-                  <li key={r.id} style={{ marginBottom: '12px' }}>
-                    <div>
-                      <span
-                        className="muestra-color-leyenda"
-                        style={{
-                          backgroundColor: obtenerColorAsignatura(r.asignatura),
-                          display: 'inline-block',
-                          marginRight: '6px',
-                          verticalAlign: 'middle'
-                        }}
-                      />
-                      <strong>{r.titulo}</strong> ({r.asignatura}
-                      {r.fechaClase ? ` · ${r.fechaClase}` : ''}): {r.resumen}
-                    </div>
+              <select
+                value={filtroAsignaturaResumen}
+                onChange={(e) => setFiltroAsignaturaResumen(e.target.value)}
+                aria-label="Filtrar resúmenes por asignatura"
+                style={{ fontSize: '0.85rem', padding: '5px 8px' }}
+              >
+                <option value="Todas">Todas las asignaturas</option>
+                {estado.asignaturas.map((a) => (
+                  <option key={a.nombre} value={a.nombre}>
+                    {a.nombre}
+                  </option>
+                ))}
+                <option value="General">General (sin asignatura)</option>
+              </select>
+            </div>
 
-                    {(tieneTest || tieneConceptos) && (
-                      <button
-                        type="button"
-                        className="boton-secundario"
-                        onClick={() =>
-                          setResumenExpandidoId(expandido ? null : r.id)
-                        }
-                        style={{ marginTop: '6px', padding: '4px 10px', fontSize: '0.8rem' }}
-                      >
-                        {expandido
-                          ? 'Ocultar conceptos y test'
-                          : `Ver conceptos y test (${r.testPreguntas?.length || 0})`}
-                      </button>
-                    )}
+            {resumenesPorAsignatura.map((grupo) => {
+              const colorAsig = obtenerColorAsignatura(grupo.asignatura);
+              return (
+                <div
+                  key={grupo.asignatura}
+                  style={{
+                    marginTop: '14px',
+                    padding: '12px',
+                    borderRadius: '8px',
+                    border: '1px solid #e2d8c8',
+                    borderLeft: `4px solid ${colorAsig}`,
+                    backgroundColor: '#fdfbf7'
+                  }}
+                >
+                  <div
+                    style={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      marginBottom: '8px'
+                    }}
+                  >
+                    <strong style={{ color: colorAsig, fontSize: '0.95rem' }}>
+                      {grupo.asignatura} ({grupo.items.length})
+                    </strong>
+                  </div>
 
-                    {expandido && (
-                      <div style={{ marginTop: '10px', paddingLeft: '12px' }}>
-                        {tieneConceptos && (
-                          <div>
-                            <strong>Conceptos clave:</strong>
-                            <ul>
-                              {r.conceptosClave.map((c, idxC) => (
-                                <li key={`${r.id}-c-${idxC}`}>{c}</li>
-                              ))}
-                            </ul>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                    {grupo.items.map((r) => {
+                      const expandido = resumenExpandidoId === r.id;
+                      const tieneTest =
+                        Array.isArray(r.testPreguntas) && r.testPreguntas.length > 0;
+                      const tieneConceptos =
+                        Array.isArray(r.conceptosClave) && r.conceptosClave.length > 0;
+                      const textoLargo = String(r.resumen || '').length > 160;
+                      const mostrarTodo = expandido || (!textoLargo && !tieneTest && !tieneConceptos);
+
+                      return (
+                        <div
+                          key={r.id}
+                          style={{
+                            padding: '8px 10px',
+                            borderRadius: '6px',
+                            border: '1px solid #eae2d5',
+                            backgroundColor: '#ffffff',
+                            fontSize: '0.84rem',
+                            lineHeight: 1.4
+                          }}
+                        >
+                          <div
+                            style={{
+                              display: 'flex',
+                              justifyContent: 'space-between',
+                              alignItems: 'baseline',
+                              gap: '8px',
+                              flexWrap: 'wrap'
+                            }}
+                          >
+                            <div>
+                              <strong>{r.titulo}</strong>{' '}
+                              <small style={{ color: '#666' }}>
+                                · {r.origen === 'ia' ? 'Resumen IA' : 'Apunte / transcripción'}
+                                {r.fechaClase ? ` · ${r.fechaClase}` : ''}
+                              </small>
+                            </div>
+
+                            <div style={{ display: 'flex', gap: '6px' }}>
+                              {(textoLargo || tieneConceptos || tieneTest) && (
+                                <button
+                                  type="button"
+                                  className="boton-secundario"
+                                  onClick={() =>
+                                    setResumenExpandidoId(expandido ? null : r.id)
+                                  }
+                                  style={{ padding: '2px 8px', fontSize: '0.76rem' }}
+                                >
+                                  {expandido ? 'Ocultar' : 'Ver detalle'}
+                                </button>
+                              )}
+                              <button
+                                type="button"
+                                onClick={() => eliminarResumen(r.id)}
+                                style={{ padding: '2px 8px', fontSize: '0.76rem' }}
+                              >
+                                Borrar
+                              </button>
+                            </div>
                           </div>
-                        )}
-                        {tieneTest && renderizarTest(r.testPreguntas, `guardado-${r.id}`)}
-                      </div>
-                    )}
-                  </li>
-                );
-              })}
-            </ul>
+
+                          <p
+                            style={{
+                              margin: '6px 0 0',
+                              fontSize: '0.82rem',
+                              color: '#333',
+                              ...(mostrarTodo
+                                ? { maxHeight: '260px', overflowY: 'auto' }
+                                : {
+                                    display: '-webkit-box',
+                                    WebkitLineClamp: 2,
+                                    WebkitBoxOrient: 'vertical',
+                                    overflow: 'hidden'
+                                  })
+                            }}
+                          >
+                            {r.resumen}
+                          </p>
+
+                          {expandido && (
+                            <div style={{ marginTop: '8px' }}>
+                              {tieneConceptos && (
+                                <div>
+                                  <strong>Conceptos clave:</strong>
+                                  <ul style={{ margin: '4px 0', paddingLeft: '18px' }}>
+                                    {r.conceptosClave.map((c, idxC) => (
+                                      <li key={`${r.id}-c-${idxC}`}>{c}</li>
+                                    ))}
+                                  </ul>
+                                </div>
+                              )}
+                              {tieneTest &&
+                                renderizarTest(r.testPreguntas, `guardado-${r.id}`)}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              );
+            })}
           </div>
         )}
       </section>
