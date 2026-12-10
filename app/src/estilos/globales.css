@@ -1,0 +1,466 @@
+:root {
+  --fondo-principal: #F5EFE6;
+  --fondo-alterno: #EDE2D4;
+  --tarjeta: #FFFDF9;
+  --tarjeta-secundaria: #F8F1E8;
+  --texto-principal: #25231F;
+  --texto-secundario: #625A51;
+  --terracota: #B56E4A;
+  --marron: #8B6848;
+  --salvia: #7B8B74;
+  --borde: #D8C8B5;
+
+  --fuente-titulo: 'Outfit', 'Inter', system-ui, -apple-system, sans-serif;
+  --fuente-cuerpo: 'Inter', system-ui, -apple-system, sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: var(--fuente-cuerpo);
+  background-color: var(--fondo-principal);
+  color: var(--texto-principal);
+  line-height: 1.5;
+}
+
+h1, h2, h3, h4 {
+  font-family: var(--fuente-titulo);
+  color: var(--texto-principal);
+  margin-top: 0;
+}
+
+.contenedor {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 28px 18px 80px;
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+
+.bloque {
+  background: rgba(255, 253, 249, 0.9);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid var(--borde);
+  border-radius: 16px;
+  padding: 22px 24px;
+  box-shadow: 0 6px 20px rgba(37, 35, 31, 0.05);
+}
+
+.bloque h1 {
+  margin-bottom: 6px;
+  font-size: 1.85rem;
+}
+
+.bloque h2 {
+  margin-bottom: 12px;
+  font-size: 1.25rem;
+}
+
+.bloque p {
+  margin: 0;
+  color: var(--texto-secundario);
+}
+
+select,
+input,
+textarea {
+  font-family: inherit;
+  font-size: 0.95rem;
+  color: var(--texto-principal);
+  background-color: var(--tarjeta);
+  border: 1px solid var(--borde);
+  border-radius: 10px;
+  padding: 10px 12px;
+}
+
+select:focus,
+input:focus,
+textarea:focus {
+  outline: none;
+  border-color: var(--terracota);
+  box-shadow: 0 0 0 3px rgba(181, 110, 74, 0.18);
+}
+
+input[type="checkbox"] {
+  width: auto;
+  cursor: pointer;
+}
+
+button {
+  font-family: inherit;
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: #FFFDF9;
+  background-color: var(--terracota);
+  border: none;
+  border-radius: 10px;
+  padding: 10px 18px;
+  cursor: pointer;
+  transition: background-color 0.2s ease, transform 0.1s ease;
+}
+
+button:hover {
+  background-color: var(--marron);
+}
+
+button:active {
+  transform: scale(0.98);
+}
+
+button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.boton-secundario {
+  background-color: var(--fondo-alterno);
+  color: var(--texto-principal);
+  border: 1px solid var(--borde);
+  padding: 7px 12px;
+  font-size: 0.85rem;
+}
+
+.boton-secundario:hover:not(:disabled) {
+  background-color: var(--borde);
+  color: var(--texto-principal);
+}
+
+.rejilla {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 14px;
+  margin-top: 14px;
+}
+
+.ficha {
+  background-color: var(--tarjeta-secundaria);
+  border: 1px solid var(--borde);
+  border-left: 4px solid var(--salvia);
+  border-radius: 12px;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.ficha:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 16px rgba(139, 104, 72, 0.1);
+}
+
+.ficha small {
+  display: inline-block;
+  align-self: flex-start;
+  background-color: var(--fondo-alterno);
+  color: var(--marron);
+  font-weight: 700;
+  font-size: 0.75rem;
+  padding: 3px 9px;
+  border-radius: 999px;
+}
+
+.ficha h3 {
+  margin: 2px 0;
+  font-size: 1.02rem;
+}
+
+.bloque ul {
+  margin: 10px 0 0;
+  padding-left: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* --- Calendario mensual editable con colores por asignatura --- */
+.calendario-mes-cabecera {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+
+.calendario-navegacion {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.calendario-navegacion select {
+  padding: 7px 10px;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.leyenda-asignaturas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  margin-bottom: 14px;
+  padding: 10px 12px;
+  background-color: var(--tarjeta-secundaria);
+  border: 1px solid var(--borde);
+  border-radius: 10px;
+}
+
+.item-leyenda {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--texto-principal);
+}
+
+.muestra-color-leyenda {
+  width: 12px;
+  height: 12px;
+  border-radius: 4px;
+  flex-shrink: 0;
+}
+
+.cuadricula-mes-completa {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.fila-dias-semana-mes {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.cabecera-dia-mes {
+  text-align: center;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--marron);
+  background-color: var(--fondo-alterno);
+  border: 1px solid var(--borde);
+  border-radius: 8px;
+  padding: 6px 4px;
+}
+
+.fila-semana-mes {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.celda-mes-vacia {
+  min-height: 92px;
+  border-radius: 10px;
+  background-color: rgba(237, 226, 212, 0.35);
+}
+
+.celda-mes-dia {
+  background-color: var(--tarjeta);
+  color: var(--texto-principal);
+  border: 1px solid var(--borde);
+  border-radius: 10px;
+  padding: 7px;
+  min-height: 92px;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  gap: 4px;
+  text-align: left;
+  font-weight: 500;
+}
+
+.celda-mes-dia:hover {
+  background-color: var(--tarjeta-secundaria);
+  border-color: var(--terracota);
+}
+
+.celda-mes-con-notas {
+  background-color: #FBF1E6;
+  border-color: var(--terracota);
+}
+
+.celda-mes-seleccionada {
+  outline: 2px solid var(--terracota);
+}
+
+.cabecera-numero-dia {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.numero-dia-grande {
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: var(--texto-principal);
+}
+
+.contador-notas-dia {
+  background-color: var(--terracota);
+  color: #FFFDF9;
+  font-size: 0.68rem;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 999px;
+}
+
+.lista-notas-celda-mes {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.etiqueta-nota-mes {
+  display: block;
+  color: #FFFDF9;
+  font-size: 0.72rem;
+  font-weight: 600;
+  padding: 3px 6px;
+  border-radius: 6px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.editor-dia-panel {
+  margin-top: 18px;
+  padding: 16px;
+  background-color: var(--tarjeta-secundaria);
+  border: 1px solid var(--borde);
+  border-radius: 14px;
+}
+
+.editor-dia-cabecera {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.notas-registradas-dia {
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--borde);
+}
+
+/* --- Chat flotante estilo Arena --- */
+.chat-boton-flotante {
+  position: fixed;
+  bottom: 24px;
+  right: 24px;
+  z-index: 1000;
+  border-radius: 999px;
+  padding: 12px 18px;
+  box-shadow: 0 8px 24px rgba(37, 35, 31, 0.18);
+  background-color: var(--terracota);
+}
+
+.chat-ventana {
+  position: fixed;
+  bottom: 80px;
+  right: 24px;
+  width: 340px;
+  max-width: calc(100vw - 32px);
+  height: 440px;
+  z-index: 1000;
+  background: rgba(255, 253, 249, 0.96);
+  backdrop-filter: blur(16px);
+  border: 1px solid var(--borde);
+  border-radius: 16px;
+  box-shadow: 0 12px 32px rgba(37, 35, 31, 0.16);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.chat-cabecera {
+  background-color: var(--fondo-alterno);
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--borde);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.chat-cabecera strong {
+  color: var(--texto-principal);
+}
+
+.chat-cerrar {
+  background: transparent;
+  color: var(--texto-secundario);
+  padding: 4px 8px;
+  font-size: 1rem;
+}
+
+.chat-cerrar:hover {
+  background: var(--borde);
+  color: var(--texto-principal);
+}
+
+.chat-mensajes {
+  flex: 1;
+  padding: 14px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.burbuja {
+  max-width: 82%;
+  padding: 9px 12px;
+  border-radius: 12px;
+  font-size: 0.9rem;
+  line-height: 1.4;
+}
+
+.burbuja-ia {
+  align-self: flex-start;
+  background-color: var(--tarjeta-secundaria);
+  border: 1px solid var(--borde);
+  color: var(--texto-principal);
+}
+
+.burbuja-usuario {
+  align-self: flex-end;
+  background-color: var(--terracota);
+  color: #FFFDF9;
+}
+
+.chat-formulario {
+  display: flex;
+  gap: 8px;
+  padding: 10px 12px;
+  border-top: 1px solid var(--borde);
+  background-color: var(--tarjeta);
+}
+
+.chat-formulario input {
+  flex: 1;
+  padding: 8px 10px;
+}
+
+@media (max-width: 720px) {
+  .cabecera-dia-mes {
+    font-size: 0.68rem;
+    padding: 5px 2px;
+  }
+
+  .celda-mes-dia,
+  .celda-mes-vacia {
+    min-height: 72px;
+    padding: 5px;
+  }
+}
