@@ -773,7 +773,9 @@ export default function App() {
               </button>
             </div>
             <h3 style={{ marginTop: '4px' }}>{analisisActivo.titulo}</h3>
-            <p style={{ fontSize: '0.9rem' }}>{analisisActivo.resumen}</p>
+            <p style={{ fontSize: '0.9rem', whiteSpace: 'pre-line', lineHeight: 1.5 }}>
+              {analisisActivo.resumen}
+            </p>
 
             {analisisActivo.conceptosClave?.length > 0 && (
               <div style={{ marginTop: '10px' }}>
@@ -986,8 +988,9 @@ export default function App() {
                                 margin: '6px 0 0',
                                 fontSize: '0.82rem',
                                 color: '#333',
+                                whiteSpace: mostrarTodo ? 'pre-line' : 'normal',
                                 ...(mostrarTodo
-                                  ? { maxHeight: '260px', overflowY: 'auto' }
+                                  ? { maxHeight: '600px', overflowY: 'auto' }
                                   : {
                                       display: '-webkit-box',
                                       WebkitLineClamp: 2,
@@ -1027,21 +1030,13 @@ export default function App() {
         )}
       </section>
 
-      <CalendarioAnual
-        asignaturas={estado.asignaturas}
-        entregas={estado.entregas}
-        resumenes={estado.resumenes}
-        onAgregarEntrega={(nueva) =>
+      <CalendarioAnual asignaturas="{estado.asignaturas}" entregas="{estado.entregas}" onAgregarEntrega="{(nueva)" resumenes="{estado.resumenes}">
           setEstado((prev) => ({ ...prev, entregas: [...prev.entregas, nueva] }))
         }
         onEliminarEntrega={eliminarEntrega}
       />
 
-      <ChatEstudio
-        asignaturas={estado.asignaturas}
-        entregas={estado.entregas}
-        resumenes={estado.resumenes}
-      />
+      <ChatEstudio asignaturas="{estado.asignaturas}" entregas="{estado.entregas}" resumenes="{estado.resumenes}"/>
     </main>
   );
 }

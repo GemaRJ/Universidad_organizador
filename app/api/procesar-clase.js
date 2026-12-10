@@ -7,7 +7,7 @@ function limpiarTextoTranscripcion(texto = "") {
     .trim();
 }
 
-function prepararTextoParaAnalisis(texto = "", maxCaracteres = 24000) {
+function prepararTextoParaAnalisis(texto = "", maxCaracteres = 45000) {
   const limpio = limpiarTextoTranscripcion(texto);
   if (limpio.length <= maxCaracteres) {
     return { textoUtil: limpio, truncado: false, totalChars: limpio.length };
@@ -81,32 +81,34 @@ export default async function handler(req, res) {
     );
 
     const prompt = [
-      "Eres un asistente académico en español. Analiza la información de clase (texto, transcripción y/o imágenes de pizarra, apuntes o diapositivas).",
+      "Eres un asistente académico en español. Analiza en profundidad toda la transcripción, apunte o imágenes de clase proporcionadas.",
+      "No resumas por encima ni omitas bloques temáticos importantes: recoge de forma ordenada y completa todos los puntos, ejemplos, definiciones, reglas, procedimientos y avisos mencionados en la sesión.",
       "Responde ÚNICAMENTE con un objeto JSON válido (sin markdown ni texto fuera del JSON) con esta estructura exacta:",
       "{",
-      '  "titulo": "Título claro y breve del tema o sesión",',
-      '  "resumen": "Resumen estructurado y claro en español (máximo 2-3 párrafos cortos)",',
-      '  "conceptosClave": ["Concepto 1: explicación breve", "Concepto 2: explicación breve"],',
+      '  "titulo": "Título claro y completo del tema o sesión",',
+      '  "resumen": "Resumen detallado y bien estructurado en español, organizado por apartados o bloques con saltos de línea (\\n\\n) para cubrir todo el contenido relevante de la clase sin dejar fuera temas tratados",',
+      '  "conceptosClave": ["Concepto 1: explicación clara y completa", "Concepto 2: explicación clara y completa"],',
       '  "fechasDetectadas": [',
       '    { "id": "f1", "fecha": "YYYY-MM-DD o vacío si no hay fecha exacta", "tipo": "Entrega|Práctica|Examen|Defensa / Hito", "titulo": "Nombre del hito", "nota": "Detalle breve" }',
       "  ],",
       '  "testPreguntas": [',
       "    {",
       '      "id": "p1",',
-      '      "pregunta": "Pregunta tipo test clara",',
+      '      "pregunta": "Pregunta tipo test clara sobre el contenido de la clase",',
       '      "opciones": ["Opción A", "Opción B", "Opción C", "Opción D"],',
       '      "indiceCorrecta": 0,',
-      '      "explicacion": "Breve explicación de por qué es correcta"',
+      '      "explicacion": "Explicación clara de por qué es correcta"',
       "    }",
       "  ]",
       "}",
+      "Incluye entre 4 y 6 preguntas de test variadas que cubran distintos tramos de la sesión, y extrae todos los conceptos clave necesarios sin recortar.",
       `Asignatura: ${asignatura}`,
       tituloTema ? `Título orientativo: ${tituloTema}` : "",
       fechaClase ? `Fecha de clase: ${fechaClase}` : "",
       truncado
-        ? `Nota: Texto largo (${totalChars} caracteres); se analiza muestra representativa.`
+        ? `Nota: Transcripción muy extensa (${totalChars} caracteres); se analiza muestra representativa.`
         : "",
-      "Contenido de la clase:",
+      "Contenido completo de la clase:",
       textoUtil,
     ]
       .filter(Boolean)
@@ -125,7 +127,7 @@ export default async function handler(req, res) {
     }
 
     const url =
-      "https://generativelanguage.googleapis.com/v1beta/models/" +
+      "[https://generativelanguage.googleapis.com/v1beta/models/](https://generativelanguage.googleapis.com/v1beta/models/)" +
       MODELO_GEMINI +
       ":generateContent?key=" +
       encodeURIComponent(apiKey);
@@ -137,6 +139,7 @@ export default async function handler(req, res) {
         contents: [{ role: "user", parts: partesContenido }],
         generationConfig: {
           temperature: 0.3,
+          maxOutputTokens: 8192,
           responseMimeType: "application/json",
         },
       }),
