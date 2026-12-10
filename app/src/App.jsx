@@ -1231,7 +1231,7 @@ export default function App() {
           Autoría y diseño original: <strong>Gema Rodríguez Jorge</strong> · Todos los derechos
           reservados · Obra registrada / en proceso de patente.
         </p>
-      <<footer
+      <footer
         className="bloque"
         style={{
           marginTop: '24px',
@@ -1245,6 +1245,14 @@ export default function App() {
           Todos los derechos reservados.
         </p>
         <p style={{ margin: 0 }}>
+          <a
+            href="https://gema-rj.vercel.app/"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            Portafolio
+          </a>
+          {' · '}
           <a
             href="https://github.com/GemaRJ/"
             target="_blank"
