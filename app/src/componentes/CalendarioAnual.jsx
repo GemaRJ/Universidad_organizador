@@ -71,10 +71,10 @@ export default function CalendarioAnual({
         idReal: ent.id,
         origen: 'entrega',
         titulo: ent.titulo,
-        asignatura: ent.asignatura,
+        asignatura: ent.asignatura || 'General',
         tipo: ent.tipo || 'Entrega',
         detalle: ent.nota || '',
-        color: obtenerColorAsignatura(ent.asignatura)
+        color: obtenerColorAsignatura(ent.asignatura || 'General')
       });
     });
 
@@ -84,10 +84,10 @@ export default function CalendarioAnual({
           idReal: res.id,
           origen: 'resumen',
           titulo: res.titulo,
-          asignatura: res.asignatura,
+          asignatura: res.asignatura || 'General',
           tipo: 'Apunte',
           detalle: res.resumen || '',
-          color: obtenerColorAsignatura(res.asignatura)
+          color: obtenerColorAsignatura(res.asignatura || 'General')
         });
       }
     });
@@ -140,7 +140,7 @@ export default function CalendarioAnual({
     if (typeof onAgregarEntrega === 'function') {
       onAgregarEntrega({
         id: `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-        asignatura: asignaturaNotaDia,
+        asignatura: asignaturaNotaDia || 'General',
         tipo: tipoNotaDia,
         titulo: tituloNotaDia.trim(),
         fecha: fechaEditando,
@@ -213,6 +213,13 @@ export default function CalendarioAnual({
             <span>{asig.nombre}</span>
           </span>
         ))}
+        <span className="item-leyenda">
+          <span
+            className="muestra-color-leyenda"
+            style={{ backgroundColor: obtenerColorAsignatura('General') }}
+          />
+          <span>General (sin asignatura)</span>
+        </span>
       </div>
 
       <div className="cuadricula-mes-completa">
@@ -291,6 +298,7 @@ export default function CalendarioAnual({
               value={asignaturaNotaDia}
               onChange={(e) => setAsignaturaNotaDia(e.target.value)}
             >
+              <option value="General">General (sin asignatura)</option>
               {asignaturas.map((a) => (
                 <option key={a.nombre} value={a.nombre}>
                   {a.nombre}

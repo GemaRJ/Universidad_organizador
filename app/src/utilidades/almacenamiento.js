@@ -14,6 +14,7 @@ export const ASIGNATURAS_INICIALES = [
 ];
 
 export const COLORES_POR_ASIGNATURA = {
+  General: "#6E665F",
   "Análisis Matemático": "#B56E4A",
   "Bases de la Informática": "#6A7F64",
   "Fundamentos de Redes": "#4E6E81",
