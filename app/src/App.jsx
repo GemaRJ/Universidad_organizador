@@ -7,6 +7,68 @@ import {
   obtenerColorAsignatura
 } from './utilidades/almacenamiento';
 
+function extraerPuntosExamen(texto = '') {
+  const cadena = String(texto || '');
+  const matches = [...cadena.matchAll(/\[EXAMEN\]([\s\S]*?)\[\/EXAMEN\]/gi)];
+  return matches
+    .map((m) => String(m[1] || '').trim())
+    .filter(Boolean);
+}
+
+function renderizarTextoConMarcasExamen(texto = '') {
+  const cadena = String(texto || '');
+  const partes = cadena.split(/(\[EXAMEN\][\s\S]*?\[\/EXAMEN\])/gi);
+
+  return partes.map((parte, idx) => {
+    const match = parte.match(/^\[EXAMEN\]([\s\S]*?)\[\/EXAMEN\]$/i);
+    if (match) {
+      return (
+        <span
+          key={`ex-${idx}`}
+          style={{
+            color: '#b91c1c',
+            fontWeight: '600'
+          }}
+        >
+          {match[1]}
+        </span>
+      );
+    }
+    return <span key={`txt-${idx}`}>{parte}</span>;
+  });
+}
+
+function renderizarNotaRapidaExamen(resumenTexto = '') {
+  const puntos = extraerPuntosExamen(resumenTexto);
+  if (puntos.length === 0) return null;
+
+  return (
+    <div
+      style={{
+        marginTop: '10px',
+        padding: '10px 12px',
+        borderRadius: '8px',
+        border: '1px solid #fecaca',
+        borderLeft: '4px solid #b91c1c',
+        backgroundColor: '#fef2f2',
+        fontSize: '0.84rem',
+        color: '#7f1d1d'
+      }}
+    >
+      <strong style={{ display: 'block', marginBottom: '4px', color: '#991b1b' }}>
+        Nota rápida para el examen
+      </strong>
+      <ul style={{ margin: 0, paddingLeft: '18px', display: 'flex', flexDirection: 'column', gap: '4px' }}>
+        {puntos.map((punto, i) => (
+          <li key={`nota-ex-${i}`}>
+            Profesor dice que es importante de cara al examen: {punto}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 export default function App() {
   const [estado, setEstado] = useState(() => cargarDatos());
 
@@ -300,14 +362,26 @@ export default function App() {
 
   function formatearResumenTexto(item) {
     if (!item) return '';
+    const puntosExamen = extraerPuntosExamen(item.resumen);
+    const resumenLimpio = String(item.resumen || '')
+      .replace(/\[EXAMEN\]/gi, '**[EXAMEN] ')
+      .replace(/\[\/EXAMEN\]/gi, ' [/EXAMEN]**');
+
     const lineas = [
       `# ${item.titulo || 'Resumen de clase'}`,
       `Asignatura: ${item.asignatura || 'General'}${
         item.fechaClase ? ` | Fecha: ${item.fechaClase}` : ''
       }`,
       '',
-      item.resumen || ''
+      resumenLimpio
     ];
+
+    if (puntosExamen.length > 0) {
+      lineas.push('', '## Nota rápida para el examen');
+      for (const p of puntosExamen) {
+        lineas.push(`- Profesor dice que es importante de cara al examen: ${p}`);
+      }
+    }
 
     if (Array.isArray(item.conceptosClave) && item.conceptosClave.length > 0) {
       lineas.push('', '## Conceptos clave');
@@ -828,6 +902,10 @@ export default function App() {
               <small style={{ color: obtenerColorAsignatura(analisisActivo.asignatura) }}>
                 Último análisis · {analisisActivo.asignatura}
                 {analisisActivo.fechaClase ? ` · ${analisisActivo.fechaClase}` : ''}
+                {' · '}
+                <span style={{ color: '#b91c1c', fontWeight: '600' }}>
+                  En rojo: puntos clave para examen
+                </span>
               </small>
               <button
                 type="button"
@@ -840,8 +918,9 @@ export default function App() {
             </div>
             <h3 style={{ marginTop: '4px' }}>{analisisActivo.titulo}</h3>
             <p style={{ fontSize: '0.9rem', whiteSpace: 'pre-line', lineHeight: 1.5 }}>
-              {analisisActivo.resumen}
+              {renderizarTextoConMarcasExamen(analisisActivo.resumen)}
             </p>
+            {renderizarNotaRapidaExamen(analisisActivo.resumen)}
 
             {analisisActivo.conceptosClave?.length > 0 && (
               <div style={{ marginTop: '10px' }}>
@@ -1065,13 +1144,14 @@ export default function App() {
                                     })
                               }}
                             >
-                              {r.resumen}
+                              {renderizarTextoConMarcasExamen(r.resumen)}
                             </p>
 
                             {expandido && (
                               <div style={{ marginTop: '8px' }}>
+                                {renderizarNotaRapidaExamen(r.resumen)}
                                 {tieneConceptos && (
-                                  <div>
+                                  <div style={{ marginTop: '10px' }}>
                                     <strong>Conceptos clave:</strong>
                                     <ul style={{ margin: '4px 0', paddingLeft: '18px' }}>
                                       {r.conceptosClave.map((c, idxC) => (
@@ -1137,6 +1217,21 @@ export default function App() {
         entregas={estado.entregas}
         resumenes={estado.resumenes}
       />
+
+      <footer
+        className="bloque"
+        style={{
+          marginTop: '24px',
+          textAlign: 'center',
+          fontSize: '0.82rem',
+          color: '#555'
+        }}
+      >
+        <p style={{ margin: 0 }}>
+          Autoría y diseño original: <strong>Gema Rodríguez Jorge</strong> · Todos los derechos
+          reservados · Obra registrada / en proceso de patente.
+        </p>
+      </footer>
     </main>
   );
 }
