@@ -1,13 +1,20 @@
 import { useState } from 'react';
 
-export default function ChatEstudio({ asignaturas, entregas, resumenes }) {
+export default function ChatEstudio({
+  asignaturas = [],
+  entregas = [],
+  resumenes = [],
+  onAgregarEntrega
+}) {
   const [abierto, setAbierto] = useState(false);
   const [entrada, setEntrada] = useState('');
+  const [enviando, setEnviando] = useState(false);
   const [mensajes, setMensajes] = useState([
     {
       id: 1,
       autor: 'ia',
-      texto: 'Hola. Pregúntame por tus entregas reales, próximas fechas, una asignatura concreta o tus apuntes guardados.'
+      texto:
+        'Hola. Pregúntame por tus entregas reales, próximas fechas, una asignatura concreta, tus apuntes o cómo priorizar tu semana.'
     }
   ]);
 
@@ -43,19 +50,30 @@ export default function ChatEstudio({ asignaturas, entregas, resumenes }) {
       return partes.join(' ');
     }
 
-    if (q.includes('cuatrimestre') || q.includes('1.º') || q.includes('2.º') || q.includes('primero') || q.includes('segundo')) {
+    if (
+      q.includes('cuatrimestre') ||
+      q.includes('1.º') ||
+      q.includes('2.º') ||
+      q.includes('primero') ||
+      q.includes('segundo')
+    ) {
       const primero = asignaturas
-        .filter((a) => a.cuatrimestre.startsWith('1'))
+        .filter((a) => String(a.cuatrimestre).startsWith('1'))
         .map((a) => a.nombre)
         .join(', ');
       const segundo = asignaturas
-        .filter((a) => a.cuatrimestre.startsWith('2'))
+        .filter((a) => String(a.cuatrimestre).startsWith('2'))
         .map((a) => a.nombre)
         .join(', ');
       return `1.º Cuatrimestre: ${primero}. 2.º Cuatrimestre: ${segundo}.`;
     }
 
-    if (q.includes('apunte') || q.includes('resumen') || q.includes('clase') || q.includes('nota')) {
+    if (
+      q.includes('apunte') ||
+      q.includes('resumen') ||
+      q.includes('clase') ||
+      q.includes('nota')
+    ) {
       if (resumenes.length === 0) {
         return 'Todavía no has registrado ningún apunte o resumen de clase.';
       }
@@ -71,7 +89,7 @@ export default function ChatEstudio({ asignaturas, entregas, resumenes }) {
       .sort((a, b) => (a.fecha || '').localeCompare(b.fecha || ''));
 
     if (pendientes.length === 0) {
-      return 'Ahora mismo no tienes entregas pendientes registradas. Puedes añadirlas en el bloque de registro manual.';
+      return 'Ahora mismo no tienes entregas pendientes registradas. Puedes añadirlas en el bloque de registro manual o en el calendario.';
     }
 
     const proximas = pendientes
@@ -82,17 +100,76 @@ export default function ChatEstudio({ asignaturas, entregas, resumenes }) {
     return `Tienes ${pendientes.length} entrega(s) pendiente(s). Las más próximas registradas son: ${proximas}.`;
   }
 
-  function enviarMensaje(e) {
+  async function consultarAgenteIA(pregunta) {
+    const contextoCompacto = [
+      `Asignaturas: ${asignaturas.map((a) => `${a.nombre} (${a.cuatrimestre})`).join('; ') || 'Ninguna'}`,
+      `Entregas pendientes: ${
+        entregas
+          .filter((e) => !e.completada)
+          .slice(0, 12)
+          .map((e) => `${e.fecha || 'sin fecha'} | ${e.asignatura} | ${e.tipo || 'Entrega'}: ${e.titulo}`)
+          .join(' ; ') || 'Ninguna'
+      }`,
+      `Resúmenes/apuntes recientes: ${
+        resumenes
+          .slice(0, 6)
+          .map((r) => `${r.titulo} [${r.asignatura}${r.fechaClase ? `, ${r.fechaClase}` : ''}]: ${String(r.resumen || '').slice(0, 180)}`)
+          .join(' ; ') || 'Ninguno'
+      }`
+    ].join('\n');
+
+    const respuesta = await fetch('/api/procesar-clase', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        asignatura: 'General',
+        tituloTema: 'Consulta de asistente de estudio',
+        texto: [
+          'Responde como asistente de estudio breve, claro y práctico en español basándote SOLO en el contexto del usuario.',
+          'Si el usuario pide priorizar o preguntar por su agenda, usa las fechas y asignaturas del contexto sin inventar datos.',
+          'Contexto actual:',
+          contextoCompacto,
+          'Pregunta del usuario:',
+          pregunta
+        ].join('\n\n')
+      })
+    });
+
+    const datos = await respuesta.json();
+    if (!respuesta.ok || !datos?.resumen) {
+      throw new Error(datos?.error || 'No se pudo obtener respuesta de la IA.');
+    }
+
+    return datos.resumen;
+  }
+
+  async function enviarMensaje(e) {
     e.preventDefault();
     const texto = entrada.trim();
-    if (!texto) return;
+    if (!texto || enviando) return;
 
     const mensajeUsuario = { id: Date.now(), autor: 'usuario', texto };
-    const respuestaTexto = responderConDatosReales(texto);
-    const mensajeIa = { id: Date.now() + 1, autor: 'ia', texto: respuestaTexto };
-
-    setMensajes((prev) => [...prev, mensajeUsuario, mensajeIa]);
+    setMensajes((prev) => [...prev, mensajeUsuario]);
     setEntrada('');
+    setEnviando(true);
+
+    const respuestaLocal = responderConDatosReales(texto);
+
+    try {
+      const respuestaIA = await consultarAgenteIA(texto);
+      setMensajes((prev) => [
+        ...prev,
+        { id: Date.now() + 1, autor: 'ia', texto: respuestaIA }
+      ]);
+    } catch {
+      // Respaldo inmediato con datos locales si la API no está disponible o tarda
+      setMensajes((prev) => [
+        ...prev,
+        { id: Date.now() + 1, autor: 'ia', texto: respuestaLocal }
+      ]);
+    } finally {
+      setEnviando(false);
+    }
   }
 
   return (
@@ -127,16 +204,22 @@ export default function ChatEstudio({ asignaturas, entregas, resumenes }) {
                 {m.texto}
               </div>
             ))}
+            {enviando && (
+              <div className="burbuja burbuja-ia">Consultando tu agenda y apuntes...</div>
+            )}
           </div>
 
           <form onSubmit={enviarMensaje} className="chat-formulario">
             <input
               type="text"
-              placeholder="Ej: ¿Qué tengo de Redes? o próximas entregas"
+              placeholder="Ej: ¿Qué tengo de Redes? o ¿cómo priorizo?"
               value={entrada}
               onChange={(e) => setEntrada(e.target.value)}
+              disabled={enviando}
             />
-            <button type="submit">Enviar</button>
+            <button type="submit" disabled={enviando}>
+              {enviando ? '...' : 'Enviar'}
+            </button>
           </form>
         </aside>
       )}
