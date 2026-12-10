@@ -81,13 +81,14 @@ export default async function handler(req, res) {
     );
 
     const prompt = [
-      "Eres un asistente académico en español. Analiza en profundidad toda la transcripción, apunte o imágenes de clase proporcionadas.",
-      "No resumas por encima ni omitas bloques temáticos importantes: recoge de forma ordenada y completa todos los puntos, ejemplos, definiciones, reglas, procedimientos y avisos mencionados en la sesión.",
+      "Eres un asistente académico en español. Tu tarea es elaborar un resumen COMPLETO, exhaustivo y bien estructurado de toda la clase a partir de la transcripción, apunte o imágenes.",
+      "IMPORTANTE: No hagas un resumen corto ni genérico. Cubre TODOS los temas, subtemas, ejemplos prácticos, definiciones, aclaraciones del profesor (incluyendo qué entra o no en examen o qué se recomienda repasar) y preguntas relevantes de clase.",
+      'Organiza el campo "resumen" en apartados claros separados por líneas en blanco (\\n\\n), usando viñetas o encabezados en texto plano dentro de cada apartado para que no se pierda ningún detalle importante.',
       "Responde ÚNICAMENTE con un objeto JSON válido (sin markdown ni texto fuera del JSON) con esta estructura exacta:",
       "{",
       '  "titulo": "Título claro y completo del tema o sesión",',
-      '  "resumen": "Resumen detallado y bien estructurado en español, organizado por apartados o bloques con saltos de línea (\\n\\n) para cubrir todo el contenido relevante de la clase sin dejar fuera temas tratados",',
-      '  "conceptosClave": ["Concepto 1: explicación clara y completa", "Concepto 2: explicación clara y completa"],',
+      '  "resumen": "Resumen extenso y detallado dividido en apartados temáticos con \\n\\n entre bloques",',
+      '  "conceptosClave": ["Concepto 1: explicación precisa y completa", "Concepto 2: explicación precisa y completa"],',
       '  "fechasDetectadas": [',
       '    { "id": "f1", "fecha": "YYYY-MM-DD o vacío si no hay fecha exacta", "tipo": "Entrega|Práctica|Examen|Defensa / Hito", "titulo": "Nombre del hito", "nota": "Detalle breve" }',
       "  ],",
@@ -101,19 +102,18 @@ export default async function handler(req, res) {
       "    }",
       "  ]",
       "}",
-      "Incluye entre 4 y 6 preguntas de test variadas que cubran distintos tramos de la sesión, y extrae todos los conceptos clave necesarios sin recortar.",
+      "Incluye entre 5 y 6 preguntas de test que repasen distintos bloques de la clase y lista todos los conceptos clave relevantes.",
       `Asignatura: ${asignatura}`,
       tituloTema ? `Título orientativo: ${tituloTema}` : "",
       fechaClase ? `Fecha de clase: ${fechaClase}` : "",
       truncado
-        ? `Nota: Transcripción muy extensa (${totalChars} caracteres); se analiza muestra representativa.`
+        ? `Nota: Transcripción extensa (${totalChars} caracteres); se analiza muestra representativa.`
         : "",
-      "Contenido completo de la clase:",
+      "Transcripción o contenido de la clase:",
       textoUtil,
     ]
       .filter(Boolean)
       .join("\n\n");
-
     const partesContenido = [{ text: prompt }];
     for (const img of imagenes.slice(0, 4)) {
       if (img?.mimeType && img?.data) {
