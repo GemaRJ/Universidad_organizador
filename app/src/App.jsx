@@ -1231,6 +1231,36 @@ export default function App() {
           Autoría y diseño original: <strong>Gema Rodríguez Jorge</strong> · Todos los derechos
           reservados · Obra registrada / en proceso de patente.
         </p>
+      <footer
+        className="bloque"
+        style={{
+          marginTop: '24px',
+          textAlign: 'center',
+          fontSize: '0.82rem',
+          color: '#555'
+        }}
+      >
+        <p style={{ margin: '0 0 6px' }}>
+          Creada y desarrollada por <strong>Gema Rodríguez Jorge</strong> · Desarrolladora Web ·
+          Todos los derechos reservados.
+        </p>
+        <p style={{ margin: 0 }}>
+          <a
+            href="https://github.com/TU-USUARIO-GITHUB"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            GitHub
+          </a>
+          {' · '}
+          <a
+            href="https://www.linkedin.com/in/TU-USUARIO-LINKEDIN"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            LinkedIn
+          </a>
+        </p>
       </footer>
     </main>
   );
