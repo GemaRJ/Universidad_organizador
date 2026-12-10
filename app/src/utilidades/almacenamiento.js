@@ -1,4 +1,17 @@
-const CLAVE_ALMACENAMIENTO = "universidad_organizador_datos_v2";
+const CLAVE_ALMACENAMIENTO = "organizador_universitario_2026_v1";
+
+export const ASIGNATURAS_INICIALES = [
+  { nombre: "Análisis Matemático", cuatrimestre: "1.º Cuatrimestre" },
+  { nombre: "Bases de la Informática", cuatrimestre: "1.º Cuatrimestre" },
+  { nombre: "Fundamentos de Redes", cuatrimestre: "1.º Cuatrimestre" },
+  { nombre: "Estructura de Computadores", cuatrimestre: "2.º Cuatrimestre" },
+  {
+    nombre: "Fundamentos de Física para Ingeniería",
+    cuatrimestre: "2.º Cuatrimestre",
+  },
+  { nombre: "Proyecto de Ingeniería", cuatrimestre: "2.º Cuatrimestre" },
+  { nombre: "Álgebra", cuatrimestre: "2.º Cuatrimestre" },
+];
 
 export const COLORES_POR_ASIGNATURA = {
   "Análisis Matemático": "#B56E4A",
@@ -18,22 +31,23 @@ export function obtenerColorAsignatura(nombreAsignatura) {
 
 export function cargarDatos() {
   try {
-    const crudo = localStorage.getItem(CLAVE_ALMACENAMIENTO);
-    if (!crudo) {
+    const raw = localStorage.getItem(CLAVE_ALMACENAMIENTO);
+    if (!raw) {
       return {
         asignaturas: ASIGNATURAS_INICIALES,
         entregas: [],
         resumenes: [],
       };
     }
-    const parseado = JSON.parse(crudo);
+
+    const parsed = JSON.parse(raw);
     return {
       asignaturas:
-        Array.isArray(parseado.asignaturas) && parseado.asignaturas.length > 0
-          ? parseado.asignaturas
+        Array.isArray(parsed.asignaturas) && parsed.asignaturas.length > 0
+          ? parsed.asignaturas
           : ASIGNATURAS_INICIALES,
-      entregas: Array.isArray(parseado.entregas) ? parseado.entregas : [],
-      resumenes: Array.isArray(parseado.resumenes) ? parseado.resumenes : [],
+      entregas: Array.isArray(parsed.entregas) ? parsed.entregas : [],
+      resumenes: Array.isArray(parsed.resumenes) ? parsed.resumenes : [],
     };
   } catch {
     return {
@@ -44,10 +58,10 @@ export function cargarDatos() {
   }
 }
 
-export function guardarDatos(datos) {
+export function guardarDatos(estado) {
   try {
-    localStorage.setItem(CLAVE_ALMACENAMIENTO, JSON.stringify(datos));
+    localStorage.setItem(CLAVE_ALMACENAMIENTO, JSON.stringify(estado));
   } catch {
-    // Si el almacenamiento está lleno o bloqueado, evitamos que rompa la vista
+    // Ignorar errores de cuota o almacenamiento no disponible
   }
 }
