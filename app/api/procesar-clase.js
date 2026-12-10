@@ -1,96 +1,51 @@
 const MODELO_GEMINI = "gemini-3.5-flash-lite";
 
-function extraerJsonDeTexto(texto) {
-  if (!texto || typeof texto !== "string") return null;
-
-  // Intenta parsear directo o extraer un bloque {...}
-  const limpio = texto
-    .replace(/```json\s*/gi, "")
-    .replace(/```\s*/g, "")
+function limpiarTextoTranscripcion(texto = "") {
+  return String(texto || "")
+    .replace(/\r\n/g, "\n")
+    .replace(/\n{3,}/g, "\n\n")
     .trim();
-  try {
-    return JSON.parse(limpio);
-  } catch {
-    const inicio = limpio.indexOf("{");
-    const fin = limpio.lastIndexOf("}");
-    if (inicio !== -1 && fin !== -1 && fin > inicio) {
-      try {
-        return JSON.parse(limpio.slice(inicio, fin + 1));
-      } catch {
-        return null;
-      }
-    }
-    return null;
-  }
 }
 
-function normalizarResultado(data, { asignatura, tituloTema, textoOriginal }) {
-  const preguntasRaw = Array.isArray(data?.testPreguntas)
-    ? data.testPreguntas
-    : Array.isArray(data?.preguntas)
-      ? data.preguntas
-      : [];
+function prepararTextoParaAnalisis(texto = "", maxCaracteres = 24000) {
+  const limpio = limpiarTextoTranscripcion(texto);
+  if (limpio.length <= maxCaracteres) {
+    return { textoUtil: limpio, truncado: false, totalChars: limpio.length };
+  }
 
-  const testPreguntas = preguntasRaw
-    .map((item, idx) => {
-      const opciones = Array.isArray(item?.opciones)
-        ? item.opciones.map((op) => String(op).trim()).filter(Boolean)
-        : [];
-      const pregunta = String(item?.pregunta || "").trim();
-      if (!pregunta) return null;
-
-      return {
-        id: item?.id || `preg-${idx + 1}`,
-        pregunta,
-        opciones: opciones.length >= 2 ? opciones : ["Verdadero", "Falso"],
-        indiceCorrecta:
-          typeof item?.indiceCorrecta === "number" &&
-          item.indiceCorrecta >= 0 &&
-          item.indiceCorrecta < (opciones.length || 2)
-            ? item.indiceCorrecta
-            : 0,
-        explicacion: String(item?.explicacion || "").trim(),
-      };
-    })
-    .filter(Boolean);
-
-  const fechasRaw = Array.isArray(data?.fechasDetectadas)
-    ? data.fechasDetectadas
-    : [];
-  const fechasDetectadas = fechasRaw
-    .map((f, idx) => {
-      const fechaStr = String(f?.fecha || "").slice(0, 10);
-      const titulo = String(f?.titulo || "").trim();
-      if (!titulo) return null;
-      return {
-        id: `fecha-${Date.now()}-${idx}`,
-        fecha: /^\d{4}-\d{2}-\d{2}$/.test(fechaStr) ? fechaStr : "",
-        tipo: ["Entrega", "Examen", "Práctica", "Nota"].includes(f?.tipo)
-          ? f.tipo
-          : "Entrega",
-        titulo,
-        nota: String(f?.nota || "").trim(),
-      };
-    })
-    .filter(Boolean);
-
-  const conceptosClave = Array.isArray(data?.conceptosClave)
-    ? data.conceptosClave.map((c) => String(c).trim()).filter(Boolean)
-    : [];
-
+  // Toma inicio y final para conservar presentación/conceptos y cierre/fechas si es muy largo
+  const mitad = Math.floor(maxCaracteres / 2);
+  const inicio = limpio.slice(0, mitad);
+  const final = limpio.slice(-mitad);
   return {
-    titulo:
-      String(data?.titulo || tituloTema || "").trim() ||
-      `Apunte de ${asignatura || "General"}`,
-    resumen:
-      String(data?.resumen || "").trim() || textoOriginal.slice(0, 500).trim(),
-    conceptosClave,
-    testPreguntas,
-    fechasDetectadas,
+    textoUtil: `${inicio}\n\n[...FRAGMENTO INTERMEDIO OMITIDO POR LONGITUD...]\n\n${final}`,
+    truncado: true,
+    totalChars: limpio.length,
   };
 }
 
+function extraerJsonSeguro(texto = "") {
+  const sinBloques = String(texto || "")
+    .replace(/^```json\s*/i, "")
+    .replace(/^```\s*/i, "")
+    .replace(/\s*```$/i, "")
+    .trim();
+
+  try {
+    return JSON.parse(sinBloques);
+  } catch {
+    const inicio = sinBloques.indexOf("{");
+    const fin = sinBloques.lastIndexOf("}");
+    if (inicio !== -1 && fin !== -1 && fin > inicio) {
+      return JSON.parse(sinBloques.slice(inicio, fin + 1));
+    }
+    throw new Error("La IA no devolvió un JSON válido.");
+  }
+}
+
 export default async function handler(req, res) {
+  res.setHeader("Content-Type", "application/json; charset=utf-8");
+
   if (req.method !== "POST") {
     return res.status(405).json({ error: "Método no permitido. Usa POST." });
   }
@@ -103,115 +58,127 @@ export default async function handler(req, res) {
     });
   }
 
-  const {
-    asignatura = "General",
-    tituloTema = "",
-    fechaClase = "",
-    texto = "",
-  } = req.body || {};
-
-  const textoLimpio = String(texto || "").trim();
-  if (!textoLimpio) {
-    return res.status(400).json({
-      error:
-        "Pega o carga la transcripción o apunte de la clase antes de analizar.",
-    });
-  }
-
-  // Recorte defensivo por si pegan una transcripción larguísima
-  const textoRecortado = textoLimpio.slice(0, 45000);
-
-  const prompt = [
-    "Eres un asistente académico para un estudiante de Grado en Ingeniería Informática.",
-    "Analiza la transcripción o apunte de clase ignorando marcas de tiempo, nombres de hablantes y muletillas.",
-    "Devuelve ÚNICAMENTE un objeto JSON válido (sin markdown ni texto extra) con esta estructura exacta:",
-    JSON.stringify(
-      {
-        titulo: "Título breve y claro del tema tratado",
-        resumen: "Resumen claro, estructurado y fiel a la clase (en español)",
-        conceptosClave: [
-          "Concepto 1: explicación breve",
-          "Concepto 2: explicación breve",
-        ],
-        testPreguntas: [
-          {
-            pregunta: "Pregunta tipo test basada en la clase",
-            opciones: ["Opción A", "Opción B", "Opción C", "Opción D"],
-            indiceCorrecta: 0,
-            explicacion: "Por qué es correcta en una frase",
-          },
-        ],
-        fechasDetectadas: [
-          {
-            fecha: "YYYY-MM-DD si se menciona fecha concreta o vacía si no hay",
-            tipo: "Entrega",
-            titulo: "Nombre de la entrega, examen o práctica mencionada",
-            nota: "Detalle breve si aplica",
-          },
-        ],
-      },
-      null,
-      2,
-    ),
-    `Asignatura: ${asignatura}`,
-    tituloTema ? `Título orientativo: ${tituloTema}` : "",
-    fechaClase ? `Fecha de referencia de la clase: ${fechaClase}` : "",
-    "Genera entre 3 y 5 preguntas de test útiles para repasar.",
-    "Transcripción / Apunte:",
-    textoRecortado,
-  ]
-    .filter(Boolean)
-    .join("\n\n");
-
   try {
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/${MODELO_GEMINI}:generateContent?key=${encodeURIComponent(apiKey)}`;
+    const body =
+      typeof req.body === "string"
+        ? JSON.parse(req.body || "{}")
+        : req.body || {};
+    const asignatura = String(body.asignatura || "General").trim();
+    const tituloTema = String(body.tituloTema || "").trim();
+    const fechaClase = String(body.fechaClase || "").trim();
+    const texto = String(body.texto || "").trim();
+
+    if (!texto) {
+      return res
+        .status(400)
+        .json({ error: "El texto de la clase o transcripción está vacío." });
+    }
+
+    const { textoUtil, truncado, totalChars } =
+      prepararTextoParaAnalisis(texto);
+
+    const prompt = [
+      "Eres un asistente académico en español. Analiza la siguiente transcripción o apunte de clase.",
+      "Responde ÚNICAMENTE con un objeto JSON válido (sin markdown ni texto fuera del JSON) con esta estructura exacta:",
+      "{",
+      '  "titulo": "Título claro y breve del tema o sesión",',
+      '  "resumen": "Resumen estructurado y claro en español (máximo 2-3 párrafos cortos)",',
+      '  "conceptosClave": ["Concepto 1: explicación breve", "Concepto 2: explicación breve"],',
+      '  "fechasDetectadas": [',
+      '    { "id": "f1", "fecha": "YYYY-MM-DD o vacío si no hay fecha exacta", "tipo": "Entrega|Práctica|Examen|Defensa / Hito", "titulo": "Nombre del hito", "nota": "Detalle breve" }',
+      "  ],",
+      '  "testPreguntas": [',
+      "    {",
+      '      "id": "p1",',
+      '      "pregunta": "Pregunta tipo test clara",',
+      '      "opciones": ["Opción A", "Opción B", "Opción C", "Opción D"],',
+      '      "indiceCorrecta": 0,',
+      '      "explicacion": "Breve explicación de por qué es correcta"',
+      "    }",
+      "  ]",
+      "}",
+      `Asignatura: ${asignatura}`,
+      tituloTema ? `Título orientativo: ${tituloTema}` : "",
+      fechaClase ? `Fecha de clase: ${fechaClase}` : "",
+      truncado
+        ? `Nota: Transcripción larga (${totalChars} caracteres); se analiza muestra representativa.`
+        : "",
+      "Contenido de la clase:",
+      textoUtil,
+    ]
+      .filter(Boolean)
+      .join("\n\n");
+
+    const url = `[https://generativelanguage.googleapis.com/v1beta/models/$](https://generativelanguage.googleapis.com/v1beta/models/$){MODELO_GEMINI}:generateContent?key=${encodeURIComponent(apiKey)}`;
 
     const respuestaGemini = await fetch(url, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        contents: [
-          {
-            role: "user",
-            parts: [{ text: prompt }],
-          },
-        ],
+        contents: [{ role: "user", parts: [{ text: prompt }] }],
         generationConfig: {
-          temperature: 0.25,
+          temperature: 0.3,
           responseMimeType: "application/json",
         },
       }),
     });
 
-    const datosGemini = await respuestaGemini.json();
+    const textoRespuesta = await respuestaGemini.text();
+    let datosGemini = null;
+    try {
+      datosGemini = textoRespuesta ? JSON.parse(textoRespuesta) : null;
+    } catch {
+      datosGemini = null;
+    }
 
     if (!respuestaGemini.ok) {
-      return res.status(respuestaGemini.status).json({
-        error:
-          datosGemini?.error?.message || "Error al consultar la API de Gemini.",
-      });
+      const mensajeApi =
+        datosGemini?.error?.message ||
+        textoRespuesta ||
+        `Error de Gemini (${respuestaGemini.status})`;
+      return res.status(respuestaGemini.status).json({ error: mensajeApi });
     }
 
-    const textoRespuesta =
+    const textoGenerado =
       datosGemini?.candidates?.[0]?.content?.parts
-        ?.map((p) => p.text || "")
-        .join("") || "";
+        ?.map((p) => p?.text || "")
+        .join("\n")
+        .trim() || "";
 
-    const parseado = extraerJsonDeTexto(textoRespuesta);
-    if (!parseado) {
+    if (!textoGenerado) {
       return res.status(502).json({
-        error:
-          "La IA devolvió una respuesta que no se pudo estructurar como JSON.",
+        error: "Gemini devolvió una respuesta vacía. Inténtalo de nuevo.",
       });
     }
 
-    const resultado = normalizarResultado(parseado, {
-      asignatura,
-      tituloTema,
-      textoOriginal: textoRecortado,
-    });
+    const estructurado = extraerJsonSeguro(textoGenerado);
 
-    return res.status(200).json(resultado);
+    return res.status(200).json({
+      titulo: estructurado.titulo || tituloTema || `Clase de ${asignatura}`,
+      resumen: estructurado.resumen || "",
+      conceptosClave: Array.isArray(estructurado.conceptosClave)
+        ? estructurado.conceptosClave
+        : [],
+      fechasDetectadas: Array.isArray(estructurado.fechasDetectadas)
+        ? estructurado.fechasDetectadas.map((f, idx) => ({
+            id: f?.id || `fecha-${Date.now()}-${idx}`,
+            fecha: f?.fecha || "",
+            tipo: f?.tipo || "Entrega",
+            titulo: f?.titulo || "Hito detectado",
+            nota: f?.nota || "",
+          }))
+        : [],
+      testPreguntas: Array.isArray(estructurado.testPreguntas)
+        ? estructurado.testPreguntas.map((p, idx) => ({
+            id: p?.id || `preg-${Date.now()}-${idx}`,
+            pregunta: p?.pregunta || "",
+            opciones: Array.isArray(p?.opciones) ? p.opciones : [],
+            indiceCorrecta:
+              typeof p?.indiceCorrecta === "number" ? p.indiceCorrecta : 0,
+            explicacion: p?.explicacion || "",
+          }))
+        : [],
+    });
   } catch (err) {
     return res.status(500).json({
       error: err?.message || "Error interno al procesar la clase.",

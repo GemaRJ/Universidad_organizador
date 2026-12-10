@@ -123,7 +123,9 @@ export default function App() {
   async function analizarConIA() {
     setErrorIA('');
     if (!contenidoNota.trim()) {
-      setErrorIA('Pega una transcripción o apunte, o carga un archivo de texto antes de analizar.');
+      setErrorIA(
+        'Pega una transcripción o apunte, o carga un archivo de texto antes de analizar.'
+      );
       return;
     }
 
@@ -140,15 +142,34 @@ export default function App() {
         })
       });
 
-      const datos = await respuesta.json();
+      const textoCrudo = await respuesta.text();
+      let datos = null;
+
+      if (textoCrudo && textoCrudo.trim()) {
+        try {
+          datos = JSON.parse(textoCrudo);
+        } catch {
+          throw new Error(
+            `El servidor devolvió una respuesta no válida (HTTP ${respuesta.status}).`
+          );
+        }
+      } else {
+        throw new Error(
+          `El servidor devolvió una respuesta vacía (HTTP ${respuesta.status}). Prueba de nuevo en unos segundos.`
+        );
+      }
+
       if (!respuesta.ok) {
-        throw new Error(datos?.error || 'Error al analizar la clase con IA.');
+        throw new Error(
+          datos?.error || `Error al analizar la clase con IA (HTTP ${respuesta.status}).`
+        );
       }
 
       const nuevoResumen = {
         id: `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
         asignatura: asignaturaNota || 'General',
-        titulo: datos.titulo || tituloNota.trim() || `Clase de ${asignaturaNota || 'General'}`,
+        titulo:
+          datos.titulo || tituloNota.trim() || `Clase de ${asignaturaNota || 'General'}`,
         fechaClase: fechaNota,
         resumen: datos.resumen || '',
         conceptosClave: Array.isArray(datos.conceptosClave) ? datos.conceptosClave : [],
@@ -248,7 +269,6 @@ export default function App() {
       grupos[asig].push(r);
     }
 
-    // Incluir también asignaturas que existan solo en resúmenes guardados
     for (const asig of Object.keys(grupos)) {
       if (!nombresOrdenados.includes(asig)) {
         nombresOrdenados.push(asig);
@@ -510,12 +530,10 @@ export default function App() {
           />
 
           <div style={{ gridColumn: '1 / -1', display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
-            <button
-              type="button"
-              onClick={analizarConIA}
-              disabled={analizandoIA}
-            >
-              {analizandoIA ? 'Analizando con IA...' : 'Analizar con IA (resumen, test y fechas)'}
+            <button type="button" onClick={analizarConIA} disabled={analizandoIA}>
+              {analizandoIA
+                ? 'Analizando con IA...'
+                : 'Analizar con IA (resumen, test y fechas)'}
             </button>
 
             <button type="submit" className="boton-secundario" disabled={analizandoIA}>
@@ -663,7 +681,8 @@ export default function App() {
                       const tieneConceptos =
                         Array.isArray(r.conceptosClave) && r.conceptosClave.length > 0;
                       const textoLargo = String(r.resumen || '').length > 160;
-                      const mostrarTodo = expandido || (!textoLargo && !tieneTest && !tieneConceptos);
+                      const mostrarTodo =
+                        expandido || (!textoLargo && !tieneTest && !tieneConceptos);
 
                       return (
                         <div
@@ -762,7 +781,7 @@ export default function App() {
         )}
       </section>
 
-      <CalendarioAnual
+     <CalendarioAnual
         asignaturas={estado.asignaturas}
         entregas={estado.entregas}
         resumenes={estado.resumenes}
