@@ -1226,20 +1226,12 @@ export default function App() {
         resumenes={estado.resumenes}
       />
 
-      <footer
-        className="bloque"
-        style={{
-          marginTop: '24px',
-          textAlign: 'center',
-          fontSize: '0.82rem',
-          color: '#555'
-        }}
-      >
-        <p style={{ margin: '0 0 6px' }}>
+      <footer className="bloque pie-pagina">
+        <p>
           Creada y desarrollada por <strong>Gema Rodríguez Jorge</strong> · Desarrolladora Web ·
           Todos los derechos reservados.
         </p>
-        <p style={{ margin: 0 }}>
+        <p className="pie-pagina-enlaces">
           <a
             href="https://gema-rj.vercel.app/"
             target="_blank"
@@ -1247,7 +1239,6 @@ export default function App() {
           >
             Portafolio
           </a>
-          {' · '}
           <a
             href="https://github.com/GemaRJ/"
             target="_blank"
@@ -1255,7 +1246,6 @@ export default function App() {
           >
             GitHub
           </a>
-          {' · '}
           <a
             href="https://www.linkedin.com/in/gema-rj"
             target="_blank"
