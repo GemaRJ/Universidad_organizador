@@ -1,22 +1,36 @@
 import { useState } from 'react';
 
+const MENSAJE_INICIAL = {
+  id: 1,
+  autor: 'ia',
+  texto:
+    'Hola. Pregúntame por tus entregas reales, próximas fechas, una asignatura concreta, tus apuntes o cómo priorizar tu semana.'
+};
+
 export default function ChatEstudio({
   asignaturas = [],
   entregas = [],
-  resumenes = [],
-  onAgregarEntrega
+  resumenes = []
 }) {
   const [abierto, setAbierto] = useState(false);
   const [entrada, setEntrada] = useState('');
   const [enviando, setEnviando] = useState(false);
-  const [mensajes, setMensajes] = useState([
-    {
-      id: 1,
-      autor: 'ia',
-      texto:
-        'Hola. Pregúntame por tus entregas reales, próximas fechas, una asignatura concreta, tus apuntes o cómo priorizar tu semana.'
+  const [mensajes, setMensajes] = useState([MENSAJE_INICIAL]);
+
+  function abrirOAlternarChat() {
+    if (abierto) {
+      cerrarYBorrarChat();
+    } else {
+      setAbierto(true);
     }
-  ]);
+  }
+
+  function cerrarYBorrarChat() {
+    setAbierto(false);
+    setEntrada('');
+    setEnviando(false);
+    setMensajes([{ ...MENSAJE_INICIAL, id: Date.now() }]);
+  }
 
   function responderConDatosReales(pregunta) {
     const q = pregunta.toLowerCase();
@@ -44,7 +58,13 @@ export default function ChatEstudio({
       }
 
       if (resumenesAsig.length > 0) {
-        partes.push(`Tienes ${resumenesAsig.length} nota/resumen guardado en esta asignatura.`);
+        const titulos = resumenesAsig
+          .slice(0, 4)
+          .map((r) => `${r.titulo}${r.fechaClase ? ` (${r.fechaClase})` : ''}`)
+          .join(', ');
+        partes.push(
+          `Tienes ${resumenesAsig.length} nota/resumen guardado en esta asignatura: ${titulos}.`
+        );
       }
 
       return partes.join(' ');
@@ -78,7 +98,7 @@ export default function ChatEstudio({
         return 'Todavía no has registrado ningún apunte o resumen de clase.';
       }
       const ultimos = resumenes
-        .slice(0, 3)
+        .slice(0, 4)
         .map((r) => `${r.titulo} (${r.asignatura}, ${r.fechaClase || 'sin fecha'})`)
         .join(' | ');
       return `Tienes ${resumenes.length} registro(s) de clase/notas: ${ultimos}.`;
@@ -101,34 +121,55 @@ export default function ChatEstudio({
   }
 
   async function consultarAgenteIA(pregunta) {
-    const contextoCompacto = [
-      `Asignaturas: ${asignaturas.map((a) => `${a.nombre} (${a.cuatrimestre})`).join('; ') || 'Ninguna'}`,
+    const q = pregunta.toLowerCase();
+    const asignaturaMencionada = asignaturas.find((a) =>
+      q.includes(a.nombre.toLowerCase())
+    );
+
+    const resumenesRelevantes = asignaturaMencionada
+      ? resumenes.filter((r) => r.asignatura === asignaturaMencionada.nombre)
+      : resumenes;
+
+    const contextoCompleto = [
+      `Asignaturas: ${
+        asignaturas.map((a) => `${a.nombre} (${a.cuatrimestre})`).join('; ') || 'Ninguna'
+      }`,
       `Entregas pendientes: ${
         entregas
           .filter((e) => !e.completada)
-          .slice(0, 12)
-          .map((e) => `${e.fecha || 'sin fecha'} | ${e.asignatura} | ${e.tipo || 'Entrega'}: ${e.titulo}`)
+          .slice(0, 15)
+          .map(
+            (e) =>
+              `${e.fecha || 'sin fecha'} | ${e.asignatura} | ${e.tipo || 'Entrega'}: ${e.titulo}`
+          )
           .join(' ; ') || 'Ninguna'
       }`,
-      `Resúmenes/apuntes recientes: ${
-        resumenes
-          .slice(0, 6)
-          .map((r) => `${r.titulo} [${r.asignatura}${r.fechaClase ? `, ${r.fechaClase}` : ''}]: ${String(r.resumen || '').slice(0, 180)}`)
-          .join(' ; ') || 'Ninguno'
+      `Resúmenes y apuntes guardados (completos): ${
+        resumenesRelevantes
+          .slice(0, 8)
+          .map((r) => {
+            const conceptos = Array.isArray(r.conceptosClave) && r.conceptosClave.length > 0
+              ? ` | Conceptos: ${r.conceptosClave.join(' ; ')}`
+              : '';
+            return `[${r.asignatura}${r.fechaClase ? ` · ${r.fechaClase}` : ''}] ${r.titulo}: ${
+              r.resumen || ''
+            }${conceptos}`;
+          })
+          .join('\n---\n') || 'Ninguno'
       }`
-    ].join('\n');
+    ].join('\n\n');
 
     const respuesta = await fetch('/api/procesar-clase', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        asignatura: 'General',
+        asignatura: asignaturaMencionada?.nombre || 'General',
         tituloTema: 'Consulta de asistente de estudio',
         texto: [
-          'Responde como asistente de estudio breve, claro y práctico en español basándote SOLO en el contexto del usuario.',
-          'Si el usuario pide priorizar o preguntar por su agenda, usa las fechas y asignaturas del contexto sin inventar datos.',
+          'Responde como asistente de estudio claro, útil y bien estructurado en español basándote en los resúmenes, apuntes, asignaturas y entregas del usuario.',
+          'Si el usuario pregunta por el contenido de un resumen o clase, responde con precisión usando los detalles del resumen guardado y explica con claridad. Si pide priorizar o preguntar por su agenda, usa las fechas y asignaturas reales sin inventar datos.',
           'Contexto actual:',
-          contextoCompacto,
+          contextoCompleto,
           'Pregunta del usuario:',
           pregunta
         ].join('\n\n')
@@ -162,7 +203,6 @@ export default function ChatEstudio({
         { id: Date.now() + 1, autor: 'ia', texto: respuestaIA }
       ]);
     } catch {
-      // Respaldo inmediato con datos locales si la API no está disponible o tarda
       setMensajes((prev) => [
         ...prev,
         { id: Date.now() + 1, autor: 'ia', texto: respuestaLocal }
@@ -177,7 +217,7 @@ export default function ChatEstudio({
       <button
         type="button"
         className="chat-boton-flotante"
-        onClick={() => setAbierto((v) => !v)}
+        onClick={abrirOAlternarChat}
       >
         {abierto ? 'Cerrar chat' : 'Asistente'}
       </button>
@@ -189,7 +229,8 @@ export default function ChatEstudio({
             <button
               type="button"
               className="chat-cerrar"
-              onClick={() => setAbierto(false)}
+              onClick={cerrarYBorrarChat}
+              title="Cerrar y borrar conversación"
             >
               ✕
             </button>
@@ -199,7 +240,10 @@ export default function ChatEstudio({
             {mensajes.map((m) => (
               <div
                 key={m.id}
-                className={`burbuja ${m.autor === 'usuario' ? 'burbuja-usuario' : 'burbuja-ia'}`}
+                className={`burbuja ${
+                  m.autor === 'usuario' ? 'burbuja-usuario' : 'burbuja-ia'
+                }`}
+                style={{ whiteSpace: 'pre-line' }}
               >
                 {m.texto}
               </div>
@@ -212,7 +256,7 @@ export default function ChatEstudio({
           <form onSubmit={enviarMensaje} className="chat-formulario">
             <input
               type="text"
-              placeholder="Ej: ¿Qué tengo de Redes? o ¿cómo priorizo?"
+              placeholder="Ej: ¿Qué tengo de Redes? o duda sobre un resumen..."
               value={entrada}
               onChange={(e) => setEntrada(e.target.value)}
               disabled={enviando}
