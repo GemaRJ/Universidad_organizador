@@ -1,4 +1,4 @@
-const MODELO_GEMINI = "gemini-2.5-flash";
+const MODELO_GEMINI = "gemini-3.5-flash-lite";
 
 function extraerJsonDeTexto(texto) {
   if (!texto || typeof texto !== "string") return null;
