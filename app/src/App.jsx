@@ -38,6 +38,7 @@ export default function App() {
   const [filtroAsignaturaResumen, setFiltroAsignaturaResumen] = useState('Todas');
   const [filtroTipoResumen, setFiltroTipoResumen] = useState('todos');
   const [ordenCronologico, setOrdenCronologico] = useState('desc');
+  const [copiadoId, setCopiadoId] = useState(null);
 
   useEffect(() => {
     guardarDatos(estado);
@@ -295,6 +296,71 @@ export default function App() {
     if (analisisActivo?.id === id) {
       setAnalisisActivo(null);
     }
+  }
+
+  function formatearResumenTexto(item) {
+    if (!item) return '';
+    const lineas = [
+      `# ${item.titulo || 'Resumen de clase'}`,
+      `Asignatura: ${item.asignatura || 'General'}${
+        item.fechaClase ? ` | Fecha: ${item.fechaClase}` : ''
+      }`,
+      '',
+      item.resumen || ''
+    ];
+
+    if (Array.isArray(item.conceptosClave) && item.conceptosClave.length > 0) {
+      lineas.push('', '## Conceptos clave');
+      for (const c of item.conceptosClave) {
+        lineas.push(`- ${c}`);
+      }
+    }
+
+    if (Array.isArray(item.testPreguntas) && item.testPreguntas.length > 0) {
+      lineas.push('', '## Test de repaso');
+      item.testPreguntas.forEach((p, idx) => {
+        lineas.push(`${idx + 1}. ${p.pregunta}`);
+        (p.opciones || []).forEach((op, iOp) => {
+          const letra = String.fromCharCode(65 + iOp);
+          lineas.push(`   ${letra}) ${op}`);
+        });
+        if (p.explicacion) {
+          lineas.push(`   Explicación: ${p.explicacion}`);
+        }
+      });
+    }
+
+    return lineas.join('\n');
+  }
+
+  async function copiarResumen(item) {
+    const texto = formatearResumenTexto(item);
+    if (!texto) return;
+    try {
+      await navigator.clipboard.writeText(texto);
+      setCopiadoId(item.id);
+      setTimeout(() => setCopiadoId(null), 2000);
+    } catch {
+      setErrorIA('No se pudo copiar al portapapeles en este navegador.');
+    }
+  }
+
+  function descargarResumenMarkdown(item) {
+    const texto = formatearResumenTexto(item);
+    if (!texto) return;
+    const blob = new Blob([texto], { type: 'text/markdown;charset=utf-8' });
+    const urlDescarga = URL.createObjectURL(blob);
+    const enlace = document.createElement('a');
+    const baseNombre = (item.titulo || 'resumen-clase')
+      .toLowerCase()
+      .replace(/[^a-z0-9-_]+/gi, '_')
+      .replace(/^_+|_+$/g, '');
+    enlace.href = urlDescarga;
+    enlace.download = `${baseNombre || 'resumen-clase'}.md`;
+    document.body.appendChild(enlace);
+    enlace.click();
+    enlace.remove();
+    URL.revokeObjectURL(urlDescarga);
   }
 
   function anadirFechaDetectada(fechaItem, asignaturaOrigen) {
@@ -1016,6 +1082,32 @@ export default function App() {
                                 )}
                                 {tieneTest &&
                                   renderizarTest(r.testPreguntas, `guardado-${r.id}`)}
+
+                                <div
+                                  style={{
+                                    marginTop: '10px',
+                                    display: 'flex',
+                                    gap: '8px',
+                                    flexWrap: 'wrap'
+                                  }}
+                                >
+                                  <button
+                                    type="button"
+                                    className="boton-secundario"
+                                    onClick={() => copiarResumen(r)}
+                                    style={{ padding: '3px 9px', fontSize: '0.76rem' }}
+                                  >
+                                    {copiadoId === r.id ? 'Copiado' : 'Copiar resumen'}
+                                  </button>
+                                  <button
+                                    type="button"
+                                    className="boton-secundario"
+                                    onClick={() => descargarResumenMarkdown(r)}
+                                    style={{ padding: '3px 9px', fontSize: '0.76rem' }}
+                                  >
+                                    Descargar .md
+                                  </button>
+                                </div>
                               </div>
                             )}
                           </div>
@@ -1030,13 +1122,21 @@ export default function App() {
         )}
       </section>
 
-      <CalendarioAnual asignaturas="{estado.asignaturas}" entregas="{estado.entregas}" onAgregarEntrega="{(nueva)" resumenes="{estado.resumenes}">
+      <CalendarioAnual
+        asignaturas={estado.asignaturas}
+        entregas={estado.entregas}
+        resumenes={estado.resumenes}
+        onAgregarEntrega={(nueva) =>
           setEstado((prev) => ({ ...prev, entregas: [...prev.entregas, nueva] }))
         }
         onEliminarEntrega={eliminarEntrega}
       />
 
-      <ChatEstudio asignaturas="{estado.asignaturas}" entregas="{estado.entregas}" resumenes="{estado.resumenes}"/>
+      <ChatEstudio
+        asignaturas={estado.asignaturas}
+        entregas={estado.entregas}
+        resumenes={estado.resumenes}
+      />
     </main>
   );
 }
