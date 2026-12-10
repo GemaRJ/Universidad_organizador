@@ -1,11 +1,14 @@
 import { useEffect, useMemo, useState } from 'react';
 import CalendarioAnual from './componentes/CalendarioAnual';
 import ChatEstudio from './componentes/ChatEstudio';
+import LoginPantalla from './componentes/LoginPantalla';
 import {
   cargarDatos,
   guardarDatos,
   obtenerColorAsignatura
 } from './utilidades/almacenamiento';
+
+const CLAVE_SESION = 'organizador_sesion_activa';
 
 function extraerPuntosExamen(texto = '') {
   const cadena = String(texto || '');
@@ -78,7 +81,17 @@ function renderizarNotaRapidaExamen(resumenTexto = '') {
 }
 
 export default function App() {
-  const [estado, setEstado] = useState(() => cargarDatos());
+  const [usuarioActivo, setUsuarioActivo] = useState(() => {
+    try {
+      return sessionStorage.getItem(CLAVE_SESION) || '';
+    } catch {
+      return '';
+    }
+  });
+
+  const [estado, setEstado] = useState(() =>
+    usuarioActivo ? cargarDatos(usuarioActivo) : cargarDatos('invitado')
+  );
 
   // Estado para registro manual de entregas / exámenes / hitos
   const [asignaturaEntrega, setAsignaturaEntrega] = useState(
@@ -111,8 +124,41 @@ export default function App() {
   const [copiadoId, setCopiadoId] = useState(null);
 
   useEffect(() => {
-    guardarDatos(estado);
-  }, [estado]);
+    if (!usuarioActivo) return;
+    guardarDatos(usuarioActivo, estado);
+  }, [usuarioActivo, estado]);
+
+  function manejarLogin(nombreUsuario) {
+    try {
+      sessionStorage.setItem(CLAVE_SESION, nombreUsuario);
+    } catch {
+      // Ignorar si sessionStorage no está disponible
+    }
+    const datosUsuario = cargarDatos(nombreUsuario);
+    setUsuarioActivo(nombreUsuario);
+    setEstado(datosUsuario);
+    setAsignaturaEntrega(datosUsuario.asignaturas[0]?.nombre || 'General');
+    setAsignaturaNota(datosUsuario.asignaturas[0]?.nombre || 'General');
+    setAnalisisActivo(null);
+    setResumenExpandidoId(null);
+    setErrorIA('');
+  }
+
+  function cerrarSesion() {
+    try {
+      sessionStorage.removeItem(CLAVE_SESION);
+    } catch {
+      // Ignorar
+    }
+    setUsuarioActivo('');
+    setAnalisisActivo(null);
+    setResumenExpandidoId(null);
+    setErrorIA('');
+  }
+
+  if (!usuarioActivo) {
+    return <LoginPantalla onLoginExitoso={manejarLogin} />;
+  }
 
   function normalizarFechaISO(valor = '') {
     const limpio = String(valor || '').trim();
@@ -630,12 +676,26 @@ export default function App() {
 
   return (
     <main className="contenedor">
-      <header className="bloque">
-        <h1>Organizador Universitario</h1>
-        <p>
-          Registra entregas, exámenes y apuntes o transcripciones de clase. Analiza con IA para
-          obtener resumen, conceptos clave, test de preguntas y fechas para el calendario.
-        </p>
+      <header className="bloque cabecera-sesion">
+        <div>
+          <h1>Organizador Universitario con IA</h1>
+          <p>
+            Registra entregas, exámenes y apuntes o transcripciones de clase. Analiza con IA para
+            obtener resumen, conceptos clave, test de preguntas y fechas para el calendario.
+          </p>
+        </div>
+        <div className="sesion-info">
+          <small>
+            Sesión: <strong>{usuarioActivo}</strong>
+          </small>
+          <button
+            type="button"
+            className="boton-secundario"
+            onClick={cerrarSesion}
+          >
+            Cerrar sesión
+          </button>
+        </div>
       </header>
 
       <section className="bloque">

@@ -1,68 +1,69 @@
-const CLAVE_ALMACENAMIENTO = "organizador_universitario_2026_v1";
-
-export const ASIGNATURAS_INICIALES = [
-  { nombre: "Análisis Matemático", cuatrimestre: "1.º Cuatrimestre" },
-  { nombre: "Bases de la Informática", cuatrimestre: "1.º Cuatrimestre" },
-  { nombre: "Fundamentos de Redes", cuatrimestre: "1.º Cuatrimestre" },
-  { nombre: "Estructura de Computadores", cuatrimestre: "2.º Cuatrimestre" },
-  {
-    nombre: "Fundamentos de Física para Ingeniería",
-    cuatrimestre: "2.º Cuatrimestre",
-  },
-  { nombre: "Proyecto de Ingeniería", cuatrimestre: "2.º Cuatrimestre" },
-  { nombre: "Álgebra", cuatrimestre: "2.º Cuatrimestre" },
-];
-
-export const COLORES_POR_ASIGNATURA = {
-  General: "#6E665F",
-  "Análisis Matemático": "#B56E4A",
-  "Bases de la Informática": "#6A7F64",
-  "Fundamentos de Redes": "#4E6E81",
-  "Estructura de Computadores": "#8B6848",
-  "Fundamentos de Física para Ingeniería": "#7A5C8A",
-  "Proyecto de Ingeniería": "#9E5A42",
-  Álgebra: "#5C7A74",
-};
-
-const COLOR_RESPALDO = "#8B6848";
-
-export function obtenerColorAsignatura(nombreAsignatura) {
-  return COLORES_POR_ASIGNATURA[nombreAsignatura] || COLOR_RESPALDO;
+export function obtenerColorAsignatura(nombre = "") {
+  const colores = [
+    "#2563eb",
+    "#059669",
+    "#d97706",
+    "#7c3aed",
+    "#db2777",
+    "#0891b2",
+  ];
+  let suma = 0;
+  for (let i = 0; i < nombre.length; i += 1) {
+    suma += nombre.charCodeAt(i);
+  }
+  return colores[suma % colores.length];
 }
 
-export function cargarDatos() {
+const ESTADO_INICIAL = {
+  asignaturas: [
+    { nombre: "Programación", cuatrimestre: "1.º Cuatrimestre" },
+    { nombre: "Matemáticas", cuatrimestre: "1.º Cuatrimestre" },
+    { nombre: "Redes", cuatrimestre: "2.º Cuatrimestre" },
+    { nombre: "Bases de Datos", cuatrimestre: "2.º Cuatrimestre" },
+  ],
+  entregas: [],
+  resumenes: [],
+};
+
+function claveUsuario(usuario = "invitado") {
+  const limpio = String(usuario || "invitado")
+    .trim()
+    .toLowerCase();
+  return `organizador_datos_${limpio || "invitado"}`;
+}
+
+export function cargarDatos(usuario = "invitado") {
   try {
-    const raw = localStorage.getItem(CLAVE_ALMACENAMIENTO);
+    const raw = localStorage.getItem(claveUsuario(usuario));
     if (!raw) {
       return {
-        asignaturas: ASIGNATURAS_INICIALES,
+        asignaturas: [...ESTADO_INICIAL.asignaturas],
         entregas: [],
         resumenes: [],
       };
     }
-
     const parsed = JSON.parse(raw);
     return {
       asignaturas:
-        Array.isArray(parsed.asignaturas) && parsed.asignaturas.length > 0
+        Array.isArray(parsed?.asignaturas) && parsed.asignaturas.length > 0
           ? parsed.asignaturas
-          : ASIGNATURAS_INICIALES,
-      entregas: Array.isArray(parsed.entregas) ? parsed.entregas : [],
-      resumenes: Array.isArray(parsed.resumenes) ? parsed.resumenes : [],
+          : [...ESTADO_INICIAL.asignaturas],
+      entregas: Array.isArray(parsed?.entregas) ? parsed.entregas : [],
+      resumenes: Array.isArray(parsed?.resumenes) ? parsed.resumenes : [],
     };
   } catch {
     return {
-      asignaturas: ASIGNATURAS_INICIALES,
+      asignaturas: [...ESTADO_INICIAL.asignaturas],
       entregas: [],
       resumenes: [],
     };
   }
 }
 
-export function guardarDatos(estado) {
+export function guardarDatos(usuario = "invitado", datos) {
   try {
-    localStorage.setItem(CLAVE_ALMACENAMIENTO, JSON.stringify(estado));
+    localStorage.setItem(claveUsuario(usuario), JSON.stringify(datos));
   } catch {
-    // Ignorar errores de cuota o almacenamiento no disponible
+    // Ignorar errores de cuota de almacenamiento si ocurren
   }
 }
