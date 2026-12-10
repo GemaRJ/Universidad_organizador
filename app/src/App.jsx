@@ -93,6 +93,16 @@ export default function App() {
     usuarioActivo ? cargarDatos(usuarioActivo) : cargarDatos('invitado')
   );
 
+  // Estado para crear, editar y borrar asignaturas libremente
+  const [nombreNuevaAsignatura, setNombreNuevaAsignatura] = useState('');
+  const [cuatrimestreNuevaAsignatura, setCuatrimestreNuevaAsignatura] =
+    useState('1.º Cuatrimestre');
+  const [asignaturaEditandoOriginal, setAsignaturaEditandoOriginal] = useState('');
+  const [nombreEditadoAsignatura, setNombreEditadoAsignatura] = useState('');
+  const [cuatrimestreEditadoAsignatura, setCuatrimestreEditadoAsignatura] =
+    useState('1.º Cuatrimestre');
+  const [avisoAsignatura, setAvisoAsignatura] = useState('');
+
   // Estado para registro manual de entregas / exámenes / hitos
   const [asignaturaEntrega, setAsignaturaEntrega] = useState(
     estado.asignaturas[0]?.nombre || 'General'
@@ -129,19 +139,26 @@ export default function App() {
   }, [usuarioActivo, estado]);
 
   function manejarLogin(nombreUsuario) {
+    const limpio = String(nombreUsuario || 'invitado').trim();
     try {
-      sessionStorage.setItem(CLAVE_SESION, nombreUsuario);
+      sessionStorage.setItem(CLAVE_SESION, limpio);
     } catch {
       // Ignorar si sessionStorage no está disponible
     }
-    const datosUsuario = cargarDatos(nombreUsuario);
-    setUsuarioActivo(nombreUsuario);
+    const datosUsuario = cargarDatos(limpio);
     setEstado(datosUsuario);
     setAsignaturaEntrega(datosUsuario.asignaturas[0]?.nombre || 'General');
     setAsignaturaNota(datosUsuario.asignaturas[0]?.nombre || 'General');
+    setFiltroAsignaturaResumen('Todas');
+    setAsignaturaEditandoOriginal('');
+    setAvisoAsignatura('');
     setAnalisisActivo(null);
     setResumenExpandidoId(null);
+    setRespuestasTest({});
+    setFechasAnadidasIds({});
     setErrorIA('');
+    setUsuarioActivo(limpio);
+    window.scrollTo({ top: 0, behavior: 'instant' });
   }
 
   function cerrarSesion() {
@@ -151,6 +168,8 @@ export default function App() {
       // Ignorar
     }
     setUsuarioActivo('');
+    setAsignaturaEditandoOriginal('');
+    setAvisoAsignatura('');
     setAnalisisActivo(null);
     setResumenExpandidoId(null);
     setErrorIA('');
@@ -158,6 +177,105 @@ export default function App() {
 
   if (!usuarioActivo) {
     return <LoginPantalla onLoginExitoso={manejarLogin} />;
+  }
+
+  function agregarAsignatura(e) {
+    e.preventDefault();
+    setAvisoAsignatura('');
+    const nombreLimpio = nombreNuevaAsignatura.trim();
+    if (!nombreLimpio) return;
+
+    const yaExiste = estado.asignaturas.some(
+      (a) => a.nombre.toLowerCase() === nombreLimpio.toLowerCase()
+    );
+    if (yaExiste) {
+      setAvisoAsignatura('Ya tienes una asignatura con ese nombre.');
+      return;
+    }
+
+    const nueva = {
+      nombre: nombreLimpio,
+      cuatrimestre: cuatrimestreNuevaAsignatura || 'General'
+    };
+
+    setEstado((prev) => ({
+      ...prev,
+      asignaturas: [...prev.asignaturas, nueva]
+    }));
+    setAsignaturaEntrega(nombreLimpio);
+    setAsignaturaNota(nombreLimpio);
+    setNombreNuevaAsignatura('');
+  }
+
+  function empezarEdicionAsignatura(asig) {
+    setAvisoAsignatura('');
+    setAsignaturaEditandoOriginal(asig.nombre);
+    setNombreEditadoAsignatura(asig.nombre);
+    setCuatrimestreEditadoAsignatura(asig.cuatrimestre || '1.º Cuatrimestre');
+  }
+
+  function cancelarEdicionAsignatura() {
+    setAsignaturaEditandoOriginal('');
+    setNombreEditadoAsignatura('');
+    setCuatrimestreEditadoAsignatura('1.º Cuatrimestre');
+    setAvisoAsignatura('');
+  }
+
+  function guardarEdicionAsignatura(e) {
+    e.preventDefault();
+    setAvisoAsignatura('');
+    const nuevoNombre = nombreEditadoAsignatura.trim();
+    if (!nuevoNombre || !asignaturaEditandoOriginal) return;
+
+    const duplicada = estado.asignaturas.some(
+      (a) =>
+        a.nombre.toLowerCase() === nuevoNombre.toLowerCase() &&
+        a.nombre.toLowerCase() !== asignaturaEditandoOriginal.toLowerCase()
+    );
+    if (duplicada) {
+      setAvisoAsignatura('Ya existe otra asignatura con ese nombre.');
+      return;
+    }
+
+    const anterior = asignaturaEditandoOriginal;
+
+    setEstado((prev) => ({
+      ...prev,
+      asignaturas: prev.asignaturas.map((a) =>
+        a.nombre === anterior
+          ? { nombre: nuevoNombre, cuatrimestre: cuatrimestreEditadoAsignatura }
+          : a
+      ),
+      entregas: prev.entregas.map((item) =>
+        item.asignatura === anterior ? { ...item, asignatura: nuevoNombre } : item
+      ),
+      resumenes: prev.resumenes.map((res) =>
+        res.asignatura === anterior ? { ...res, asignatura: nuevoNombre } : res
+      )
+    }));
+
+    if (asignaturaEntrega === anterior) setAsignaturaEntrega(nuevoNombre);
+    if (asignaturaNota === anterior) setAsignaturaNota(nuevoNombre);
+    if (filtroAsignaturaResumen === anterior) setFiltroAsignaturaResumen(nuevoNombre);
+
+    cancelarEdicionAsignatura();
+  }
+
+  function eliminarAsignatura(nombreAsig) {
+    setEstado((prev) => {
+      const restantes = prev.asignaturas.filter((a) => a.nombre !== nombreAsig);
+      const fallback = restantes[0]?.nombre || 'General';
+      if (asignaturaEntrega === nombreAsig) setAsignaturaEntrega(fallback);
+      if (asignaturaNota === nombreAsig) setAsignaturaNota(fallback);
+      if (filtroAsignaturaResumen === nombreAsig) setFiltroAsignaturaResumen('Todas');
+      return {
+        ...prev,
+        asignaturas: restantes
+      };
+    });
+    if (asignaturaEditandoOriginal === nombreAsig) {
+      cancelarEdicionAsignatura();
+    }
   }
 
   function normalizarFechaISO(valor = '') {
@@ -748,36 +866,128 @@ export default function App() {
 
       <section className="bloque">
         <h2>2. Asignaturas por cuatrimestre</h2>
-        <div className="rejilla">
-          {estado.asignaturas.map((asig) => {
-            const pendientes = entregasOrdenadas.filter(
-              (item) => item.asignatura === asig.nombre && !item.completada
-            );
-            const proxima = pendientes[0] || null;
-            const colorAsig = obtenerColorAsignatura(asig.nombre);
 
-            return (
-              <article
-                key={asig.nombre}
-                className="ficha"
-                style={{ borderLeftColor: colorAsig }}
-              >
-                <small style={{ color: colorAsig }}>{asig.cuatrimestre}</small>
-                <h3>{asig.nombre}</h3>
-                <p>
-                  {proxima
-                    ? `Próximo: ${proxima.titulo} (${proxima.fecha})`
-                    : 'Sin fechas pendientes registradas'}
-                </p>
-                {pendientes.length > 0 && (
-                  <small style={{ color: colorAsig }}>
-                    {pendientes.length} pendiente(s)
-                  </small>
-                )}
-              </article>
-            );
-          })}
-        </div>
+        <form onSubmit={agregarAsignatura} className="rejilla" style={{ marginBottom: '14px' }}>
+          <input
+            type="text"
+            placeholder="Nueva asignatura (ej: Cálculo, Derecho, COBOL...)"
+            value={nombreNuevaAsignatura}
+            onChange={(e) => setNombreNuevaAsignatura(e.target.value)}
+            required
+          />
+
+          <select
+            value={cuatrimestreNuevaAsignatura}
+            onChange={(e) => setCuatrimestreNuevaAsignatura(e.target.value)}
+          >
+            <option value="1.º Cuatrimestre">1.º Cuatrimestre</option>
+            <option value="2.º Cuatrimestre">2.º Cuatrimestre</option>
+            <option value="Anual / Bloque">Anual / Bloque</option>
+            <option value="General">General</option>
+          </select>
+
+          <button type="submit">Añadir asignatura</button>
+        </form>
+
+        {avisoAsignatura && (
+          <p style={{ color: '#9e3b2b', fontSize: '0.84rem', marginTop: 0, marginBottom: '12px' }}>
+            <strong>Aviso:</strong> {avisoAsignatura}
+          </p>
+        )}
+
+        {estado.asignaturas.length === 0 ? (
+          <p style={{ fontSize: '0.88rem', color: '#5a5248' }}>
+            No tienes asignaturas creadas ahora mismo. Añade las que necesites arriba o usa
+            &ldquo;General&rdquo; en entregas y apuntes.
+          </p>
+        ) : (
+          <div className="rejilla">
+            {estado.asignaturas.map((asig) => {
+              const pendientes = entregasOrdenadas.filter(
+                (item) => item.asignatura === asig.nombre && !item.completada
+              );
+              const proxima = pendientes[0] || null;
+              const colorAsig = obtenerColorAsignatura(asig.nombre);
+              const editandoEsta = asignaturaEditandoOriginal === asig.nombre;
+
+              return (
+                <article
+                  key={asig.nombre}
+                  className="ficha"
+                  style={{ borderLeftColor: colorAsig }}
+                >
+                  {editandoEsta ? (
+                    <form
+                      onSubmit={guardarEdicionAsignatura}
+                      style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}
+                    >
+                      <input
+                        type="text"
+                        value={nombreEditadoAsignatura}
+                        onChange={(e) => setNombreEditadoAsignatura(e.target.value)}
+                        required
+                      />
+                      <select
+                        value={cuatrimestreEditadoAsignatura}
+                        onChange={(e) => setCuatrimestreEditadoAsignatura(e.target.value)}
+                      >
+                        <option value="1.º Cuatrimestre">1.º Cuatrimestre</option>
+                        <option value="2.º Cuatrimestre">2.º Cuatrimestre</option>
+                        <option value="Anual / Bloque">Anual / Bloque</option>
+                        <option value="General">General</option>
+                      </select>
+                      <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+                        <button type="submit" style={{ padding: '4px 10px', fontSize: '0.78rem' }}>
+                          Guardar
+                        </button>
+                        <button
+                          type="button"
+                          className="boton-secundario"
+                          onClick={cancelarEdicionAsignatura}
+                          style={{ padding: '4px 10px', fontSize: '0.78rem' }}
+                        >
+                          Cancelar
+                        </button>
+                      </div>
+                    </form>
+                  ) : (
+                    <>
+                      <small style={{ color: colorAsig }}>{asig.cuatrimestre}</small>
+                      <h3 style={{ margin: '4px 0' }}>{asig.nombre}</h3>
+                      <p style={{ margin: '0 0 6px' }}>
+                        {proxima
+                          ? `Próximo: ${proxima.titulo} (${proxima.fecha})`
+                          : 'Sin fechas pendientes registradas'}
+                      </p>
+                      {pendientes.length > 0 && (
+                        <small style={{ color: colorAsig, display: 'block', marginBottom: '8px' }}>
+                          {pendientes.length} pendiente(s)
+                        </small>
+                      )}
+                      <div style={{ display: 'flex', gap: '6px', marginTop: '6px' }}>
+                        <button
+                          type="button"
+                          className="boton-secundario"
+                          onClick={() => empezarEdicionAsignatura(asig)}
+                          style={{ padding: '3px 9px', fontSize: '0.76rem' }}
+                        >
+                          Editar
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => eliminarAsignatura(asig.nombre)}
+                          style={{ padding: '3px 9px', fontSize: '0.76rem' }}
+                        >
+                          Borrar
+                        </button>
+                      </div>
+                    </>
+                  )}
+                </article>
+              );
+            })}
+          </div>
+        )}
       </section>
 
       <section className="bloque">

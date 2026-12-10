@@ -44,10 +44,9 @@ export function cargarDatos(usuario = "invitado") {
     }
     const parsed = JSON.parse(raw);
     return {
-      asignaturas:
-        Array.isArray(parsed?.asignaturas) && parsed.asignaturas.length > 0
-          ? parsed.asignaturas
-          : [...ESTADO_INICIAL.asignaturas],
+      asignaturas: Array.isArray(parsed?.asignaturas)
+        ? parsed.asignaturas
+        : [...ESTADO_INICIAL.asignaturas],
       entregas: Array.isArray(parsed?.entregas) ? parsed.entregas : [],
       resumenes: Array.isArray(parsed?.resumenes) ? parsed.resumenes : [],
     };
