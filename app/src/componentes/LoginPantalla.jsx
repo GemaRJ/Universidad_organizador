@@ -84,12 +84,38 @@ export default function LoginPantalla({ onLoginExitoso }) {
   return (
     <main className="contenedor">
       <section className="bloque login-caja">
-        <h1>Organizador Universitario con IA</h1>
-        <p className="login-subtitulo">
-          {modoRegistro
-            ? 'Crea una cuenta para guardar tus entregas, resúmenes y apuntes por separado.'
-            : 'Inicia sesión para acceder a tu espacio personal de estudio.'}
-        </p>
+        <header className="login-cabecera">
+          <h1>Organizador Universitario con IA</h1>
+          <p className="login-subtitulo">
+            {modoRegistro
+              ? 'Crea una cuenta para guardar tus entregas, resúmenes y apuntes por separado.'
+              : 'Inicia sesión para acceder a tu espacio personal de estudio.'}
+          </p>
+
+          <div
+            role="note"
+            aria-label="Protección de datos y uso de IA"
+            style={{
+              marginTop: '10px',
+              padding: '10px 12px',
+              borderRadius: '8px',
+              border: '1px solid #d8cfc2',
+              backgroundColor: '#faf7f2',
+              fontSize: '0.8rem',
+              lineHeight: 1.45,
+              color: '#4a433a',
+              textAlign: 'left'
+            }}
+          >
+            <strong>Protección de datos y uso de IA:</strong> Tus asignaturas, entregas,
+            resúmenes y la huella SHA-256 de tu clave se guardan en el almacenamiento local de
+            este navegador. Al analizar apuntes o usar el chat con IA, los textos o imágenes
+            enviados se procesan para generar la respuesta y consumen cuota del servicio de IA
+            (actualmente en nivel gratuito, sujeto a límites de uso)[cite: 3]. No subas datos
+            personales sensibles, información confidencial ni materiales de terceros sin permiso, y
+            guarda copia de tus resúmenes importantes.
+          </div>
+        </header>
 
         <form onSubmit={manejarEnvio} className="login-formulario">
           <label className="login-campo">
